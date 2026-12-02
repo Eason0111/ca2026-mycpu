@@ -1,0 +1,34 @@
+{
+ "schema": 2,
+ "student": "Q36151150",
+ "email": "eason930111@gmail.com",
+ "head": "0ee8544f6a4049aa207a00d1d56c96a6ef60f41e",
+ "base": "baafab85d74f42ccb509161c77048041c704baa5",
+ "upstream": "cac8a96ce4a35c8754f85b6d3858fe428bfb78c3",
+ "files": [
+  "2-rv32im/src/main/scala/mycpu/rv32im/Decode.scala",
+  "2-rv32im/src/main/scala/mycpu/rv32im/Divider.scala",
+  "2-rv32im/src/main/scala/mycpu/rv32im/Execute.scala",
+  "2-rv32im/src/main/scala/mycpu/rv32im/Multiplier.scala"
+ ],
+ "change_sha256": "746b3dad7265da9d81957b4ddca07d4a9fa6255d41250b59c429cd26ed2b04e1",
+ "questions": [
+  {
+   "file": "2-rv32im/src/main/scala/mycpu/rv32im/Divider.scala",
+   "line": 154,
+   "exercise": "2.4",
+   "quote": "    val divisor_neg  = divisor(31)",
+   "prompt": "What does this line decide, and in which clock cycle does its value matter? Name a signal that reads it.",
+   "answer": "This line extracts the sign bit (bit 31) of the captured `divisor` register to decide whether the divisor is negative when interpreted as a 32-bit two's complement signed integer.\nIts value matters during the `DivState.Setup` cycle (cycle 1 after `io.req.fire`), when `divisor` still holds the original operand before being replaced by its unsigned magnitude.\nIt is read by the next-state update of `divisor` (which negates `divisor` to `0.U - divisor` for signed operations) and by `negate_result` (which XORs `dividend_neg` and `divisor_neg` to determine the sign of a signed quotient)."
+  },
+  {
+   "file": "2-rv32im/src/main/scala/mycpu/rv32im/Multiplier.scala",
+   "line": 41,
+   "exercise": "2.2",
+   "quote": "  val a_signed = (io.op === MulOp.Mulh) || (io.op === MulOp.Mulhsu)",
+   "prompt": "Give one input for which this line matters and the value it produces then. Which test or program of the task fails if the line is wrong, and how?",
+   "answer": "For `io.op = MulOp.Mulhsu`, `io.a = 0xffffffff` (-1 as signed), and `io.b = 0x00000002` (2 as unsigned), this line produces `a_signed = true`, which sign-extends `a33` to 33-bit `-1` so `a33 * b33 = -2` (`0xffffffff_fffffffe`) and `io.result` is `0xffffffff`.\nIf this line is wrong (for example, omitting `MulOp.Mulhsu` so `a_signed` is `false`), `a33` is zero-extended to `0x0_ffffffff` instead, giving `product = 0x00000001_fffffffe` and a wrong upper half `0x00000001`; `MulSpec` and the `rv32um` `mulhsu` (or `mulh`) compliance tests will fail because `io.result` / `rdValue` mismatches the expected upper 32 bits from the golden model."
+  }
+ ],
+ "answered_at": "2026-12-02T20:47:08+0800"
+}
