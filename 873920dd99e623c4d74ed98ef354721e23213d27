@@ -1,0 +1,33 @@
+{
+ "schema": 2,
+ "student": "Q36151150",
+ "email": "eason930111@gmail.com",
+ "head": "873920dd99e623c4d74ed98ef354721e23213d27",
+ "base": "0ee8544f6a4049aa207a00d1d56c96a6ef60f41e",
+ "upstream": "cac8a96ce4a35c8754f85b6d3858fe428bfb78c3",
+ "files": [
+  "3-csr-trap/src/main/scala/mycpu/csrtrap/CPU.scala",
+  "3-csr-trap/src/main/scala/mycpu/csrtrap/Clint.scala",
+  "3-csr-trap/src/main/scala/mycpu/csrtrap/CsrFile.scala"
+ ],
+ "change_sha256": "fb02337d914bfbf323c73c2c629bc8d6d131d10adf2623aba30a320931c28a5c",
+ "questions": [
+  {
+   "file": "3-csr-trap/src/main/scala/mycpu/csrtrap/CsrFile.scala",
+   "line": 339,
+   "exercise": "3.5",
+   "quote": "    val event = num match {",
+   "prompt": "Give one input for which this line matters and the value it produces then. Which test or program of the task fails if the line is wrong, and how?",
+   "answer": "For `num = 2` (`minstret`) in a cycle where `io.retired = true` and `trap_taken = false` (so `instruction_retired = true`), this `match` selects `instruction_retired` and produces `event = true`, causing `minstret` to increment by 1 (assuming `mcountinhibit(2) = 0` and no CSR write to `minstret`/`minstreth`).\nIf this selection is wrong (for example, returning `true.B` for `num = 2`, or indexing `hpm_events(n)` without subtracting `firstHpm`), the T3 counter tests (`CountersSpec` / `CsrSpec` and co-simulation tests that read `instret` or `mhpmcounter3..10`) will fail: `minstret` would count non-retiring stall/trap cycles or miss retired instructions, or `mhpmcounter` would count the wrong event, mismatching the expected counter values from the golden model."
+  },
+  {
+   "file": "3-csr-trap/src/main/scala/mycpu/csrtrap/Clint.scala",
+   "line": 96,
+   "exercise": "3.6",
+   "quote": "  when(write && at(MtimecmpLo)) {",
+   "prompt": "Why is it written this way and not in a similar way (another operator, width, condition or order)? What would go wrong with the other one?",
+   "answer": "This condition checks `write` (`req.valid && req.bits.wstrb === \"b1111\".U`) together with `at(MtimecmpLo)` rather than just `req.valid && at(MtimecmpLo)` or `req.bits.wstrb.orR`, and updates `mtimecmp` via `Cat(mtimecmp(63, 32), wdata)` rather than `mtimecmp := wdata`.\nIf it checked only `req.valid`, a word read (`lw`, where `wstrb === 0`) from `MtimecmpLo` would overwrite `mtimecmp`; if it used `wstrb.orR`, a sub-word store (`sb`/`sh`) would mutate `mtimecmp` instead of being ignored as the spec requires. And if it assigned `mtimecmp := wdata` directly without `Cat(mtimecmp(63, 32), wdata)`, writing the low half would zero out the upper 32 bits of `mtimecmp`."
+  }
+ ],
+ "answered_at": "2026-12-02T22:25:38+0800"
+}
