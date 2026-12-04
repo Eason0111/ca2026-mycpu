@@ -1,0 +1,35 @@
+{
+ "schema": 2,
+ "student": "Q36151150",
+ "email": "eason930111@gmail.com",
+ "head": "c6700ca53dfbbffe938448bb972e84e050dcaf2b",
+ "base": "da74d5585d2fb756e11c809bb45399b7ec783c07",
+ "upstream": "cac8a96ce4a35c8754f85b6d3858fe428bfb78c3",
+ "files": [
+  "5-soc/src/main/scala/mycpu/soc/Axi4LiteChecker.scala",
+  "5-soc/src/main/scala/mycpu/soc/Axi4LiteMaster.scala",
+  "5-soc/src/main/scala/mycpu/soc/Axi4LiteSlave.scala",
+  "5-soc/src/main/scala/mycpu/soc/Axi4LiteXbar.scala",
+  "5-soc/src/main/scala/mycpu/soc/Vga.scala"
+ ],
+ "change_sha256": "ca9643c7742e154c3a590f4d8def05d7b0b93f6bcf1521dd15c4078f67155bd1",
+ "questions": [
+  {
+   "file": "5-soc/src/main/scala/mycpu/soc/Vga.scala",
+   "line": 181,
+   "exercise": "5.6",
+   "quote": "    }.otherwise {",
+   "prompt": "Why is it written this way and not in a similar way (another operator, width, condition or order)? What would go wrong with the other one?",
+   "answer": "This .otherwise branch pairs h := h + 1.U with the inner when(h === (HTotal - 1).U) inside when(tick), so h increments only on tick cycles when it has not reached the end of a line (799).\n\nIf h := h + 1.U were written unconditionally after when(h === (HTotal - 1).U) without .otherwise, Chisel's last-connect semantics would override h := 0.U at h = 799, causing h to count up to 1023 (10-bit wraparound) instead of wrapping to 0; every line would become 1024 pixels wide instead of 800, breaking VESA sync timing and frame length. Likewise, if .otherwise were attached to the outer when(tick) instead of the inner when, h would increment on non-tick cycles rather than once per pixelDiv cycles, advancing too fast and misaligning the scan counters from the pixel clock."
+  },
+  {
+   "file": "5-soc/src/main/scala/mycpu/soc/Axi4LiteXbar.scala",
+   "line": 217,
+   "exercise": "5.2",
+   "quote": "  w_low := Mux(w_free, !io.high.aw.valid, w_owner)",
+   "prompt": "What does this line decide, and in which clock cycle does its value matter? Name a signal that reads it.",
+   "answer": "This line decides which master is granted the slave's write address (AW) and write data (W) channels in the current cycle (true selects io.low, false selects io.high): when w_free is high (no write holds the slave, or the previous write's B transfer completes in this cycle), io.high gets priority and io.low is chosen only if !io.high.aw.valid; when w_free is low, the grant stays with the current holding master in w_owner.\n\nIts value matters combinationally in the current clock cycle whenever a new write is arbitrated (w_free is high, to route the winning master's AW/W request to the slave and record the winner in w_owner) and in every subsequent cycle while that write still holds the slave (!w_free) until both its AW and W handshakes finish, preventing io.high from preempting an in-progress write.\n\nSignals that read w_low include aw_valid, w_valid, io.slave.aw.bits, io.slave.w.bits, io.high.aw.ready, io.low.aw.ready, and the w_owner register."
+  }
+ ],
+ "answered_at": "2026-12-04T21:15:16+0800"
+}
