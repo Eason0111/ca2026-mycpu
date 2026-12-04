@@ -1,0 +1,31 @@
+{
+ "schema": 2,
+ "student": "Q36151150",
+ "email": "eason930111@gmail.com",
+ "head": "2ec253171e64a4b0ed21a1f620001db61171615a",
+ "base": "eefe2986d53b47f7faf7efb74b0b254511b790bf",
+ "upstream": "cac8a96ce4a35c8754f85b6d3858fe428bfb78c3",
+ "files": [
+  "software/programs/quiz-arith/routines.S"
+ ],
+ "change_sha256": "2b253f4588b83652676784563e3490a7df03e5047145250c391763cac51282d9",
+ "questions": [
+  {
+   "file": "software/programs/quiz-arith/routines.S",
+   "line": 39,
+   "exercise": null,
+   "quote": "    srai    t5, t5, 31          # s = -1 if the product is negative, else 0",
+   "prompt": "Which registers does this instruction read and write here, and which rule of the calling convention must the routine keep around it?",
+   "answer": "It reads t5 (a XOR b, from the xor before it) and writes t5 in place. The arithmetic shift by 31 copies the sign bit into every bit, so t5 becomes the sign mask s: -1 if the product is negative, 0 otherwise. s is used at the end to put the sign back.\nt5 is a caller-saved temporary, so the routine can use it without saving or restoring it, and it never has to touch s0-s11 or sp. But any callee may overwrite t5, so s must not be held across a call. That is why the multiply loop is inlined: it only uses t0, t1, a0 and a1, so t5 survives until the final xor/sub. To call quiz_mulu instead, s (and ra) would first have to be saved on the stack or in a callee-saved s register that is restored before returning."
+  },
+  {
+   "file": "software/programs/quiz-arith/routines.S",
+   "line": 45,
+   "exercise": null,
+   "quote": "    sub     a1, a1, t1          # b = |b|",
+   "prompt": "What is this instruction for in your routine, and what would one call cost (more or fewer cycles, and why) without it?",
+   "answer": "It finishes b = |b| without a branch. srai makes t1 the sign mask (-1 if b < 0, else 0). xor turns a negative b into ~b, and subtracting t1 (-1) adds 1, so ~b + 1 = -b = |b|. For b >= 0, t1 = 0 and nothing changes. The loop can then multiply unsigned magnitudes, and the sign is put back with s at the end.\nWithout it, the straight-line code is one ALU instruction shorter (about 1 cycle). But the total for one call can go either way, because the multiply loop runs once per bit of the multiplier and adds once per 1 bit, and the swap decision can change too. For b = -16384 the multiplier becomes 16383 instead of 16384: 14 iterations with 14 adds instead of 15 iterations with 1 add, so more cycles. For b = -1 it becomes 0 and the loop is skipped, so fewer cycles. Either way the result is wrong for every negative b: the product becomes |a|*(|b|-1), e.g. qmul15(16384, -16384) returns -8191 instead of -8192."
+  }
+ ],
+ "answered_at": "2026-12-04T22:07:58+0800"
+}
