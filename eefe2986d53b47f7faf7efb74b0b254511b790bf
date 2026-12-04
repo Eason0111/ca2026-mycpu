@@ -1,0 +1,31 @@
+{
+ "schema": 2,
+ "student": "Q36151150",
+ "email": "eason930111@gmail.com",
+ "head": "eefe2986d53b47f7faf7efb74b0b254511b790bf",
+ "base": "c6700ca53dfbbffe938448bb972e84e050dcaf2b",
+ "upstream": "cac8a96ce4a35c8754f85b6d3858fe428bfb78c3",
+ "files": [
+  "software/programs/quiz-enc/routines.S"
+ ],
+ "change_sha256": "c11497b042331a16bd79b535c5048c8ef41aef1ef8c584da9f2add569e02a8de",
+ "questions": [
+  {
+   "file": "software/programs/quiz-enc/routines.S",
+   "line": 35,
+   "exercise": null,
+   "quote": "    slli    t0, a1, 15          # rs1 -> w[19:15]",
+   "prompt": "Which registers does this instruction read and write here, and which rule of the calling convention must the routine keep around it?",
+   "answer": "It reads a1 (the rs1 register number) and writes t0 (a1 shifted left by 15, which puts rs1 at w[19:15]); a1 is left unchanged.\nt0 is a caller-saved temporary, so the routine can overwrite it without saving or restoring it. The caller must not expect t0 (or a1) to keep its value after the call.\nThe routine must use only caller-saved registers (t*, a*) as scratch, leave callee-saved s0-s11, sp and ra alone (or save and restore them), return the encoded word in a0, and use ret."
+  },
+  {
+   "file": "software/programs/quiz-enc/routines.S",
+   "line": 81,
+   "exercise": null,
+   "quote": "    slli    t0, t0, 20          # off[11] -> w[20]",
+   "prompt": "What is this instruction for in your routine, and what would one call cost (more or fewer cycles, and why) without it?",
+   "answer": "It moves the off[11] bit to its J-type position. The srli/andi before it leave off[11] in bit 0 of t0; slli by 20 moves it to bit 20, so the next or puts it at w[20].\nWithout it, each call runs one fewer instruction, about one fewer cycle, because slli is a single ALU op with no memory access. But the result would be wrong: the bit would be ORed into w[0], which is already 1 from opcode 0x6F, so off[11] would be silently lost and w[20] would always be 0. Any offset with bit 11 set would produce a jal to the wrong target, so saving the cycle is not worth it."
+  }
+ ],
+ "answered_at": "2026-12-04T21:46:10+0800"
+}
