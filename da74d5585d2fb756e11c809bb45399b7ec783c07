@@ -1,0 +1,36 @@
+{
+ "schema": 2,
+ "student": "Q36151150",
+ "email": "eason930111@gmail.com",
+ "head": "da74d5585d2fb756e11c809bb45399b7ec783c07",
+ "base": "873920dd99e623c4d74ed98ef354721e23213d27",
+ "upstream": "cac8a96ce4a35c8754f85b6d3858fe428bfb78c3",
+ "files": [
+  "1-single-cycle/src/main/scala/mycpu/singlecycle/DataBus.scala",
+  "1-single-cycle/src/main/scala/mycpu/singlecycle/MemoryAccess.scala",
+  "4-pipeline/src/main/scala/mycpu/pipeline/CPU.scala",
+  "4-pipeline/src/main/scala/mycpu/pipeline/Fetch.scala",
+  "4-pipeline/src/main/scala/mycpu/pipeline/Hazard.scala",
+  "4-pipeline/src/main/scala/mycpu/pipeline/Stage.scala"
+ ],
+ "change_sha256": "be41fbdd196f5dccc3f75bfcb31c9343a8774bafa7bc8576a7117ba4cbb072e0",
+ "questions": [
+  {
+   "file": "4-pipeline/src/main/scala/mycpu/pipeline/CPU.scala",
+   "line": 271,
+   "exercise": "4.7",
+   "quote": "  execute.io.valid := ex.valid && !div_held",
+   "prompt": "Give one input for which this line matters and the value it produces then. Which test or program of the task fails if the line is wrong, and how?",
+   "answer": "When a DIV instruction is in EX and has already finished its division while the pipeline is stalled by MEM (for example, an older load or store in MEM is waiting on multi-cycle data memory), we have ex.valid = true and div_held = true. For this input, the line produces execute.io.valid = false, preventing the divider from starting a second division for the same instruction while its result is already latched.\n\nIf && !div_held were omitted (driving execute.io.valid := ex.valid), the divider would re-trigger a new multi-cycle division on the cycle after completing while EX is still stalled behind MEM. Once MEM clears and the DIV advances, that spurious division would remain in flight inside the divider, causing a subsequent DIV instruction to read a stale result or stall unexpectedly. T4 tests that exercise M-extension division under memory wait states (such as WaitSpec or PipelineSpec running RV32IM programs with multi-cycle data memory) would fail with a wrong division result or timeout/trace mismatch."
+  },
+  {
+   "file": "4-pipeline/src/main/scala/mycpu/pipeline/Fetch.scala",
+   "line": 95,
+   "exercise": "4.8",
+   "quote": "    pc          := io.redirect.bits",
+   "prompt": "Why is it written this way and not in a similar way (another operator, width, condition or order)? What would go wrong with the other one?",
+   "answer": "Two aspects of this line and its placement are essential:\n\n1. Value (io.redirect.bits rather than io.redirect.bits + 4.U): Because pc is a register that drives the instruction memory request address, no request for io.redirect.bits has been issued during the flush cycle itself. If this line assigned io.redirect.bits + 4.U instead, the fetch unit would skip the target instruction at the branch, jump, or trap handler entry point and fetch the following word instead.\n\n2. Condition and order (unconditionally inside when(flush), taking priority over when(req.fire) via .otherwise): Placing pc := io.redirect.bits inside when(flush) ensures the redirect is always captured on the single cycle flush is asserted, without being gated on req.ready or downstream readiness (which would drop the redirect if instruction memory or ID were stalled). Keeping when(req.fire) { pc := pc + 4.U } inside .otherwise prevents a request firing on the same cycle from overwriting pc with the old sequential pc + 4.U under Chisel's last-connect semantics, which would discard the redirect and continue fetching along the wrong path."
+  }
+ ],
+ "answered_at": "2026-12-04T11:17:19+0800"
+}
