@@ -1,0 +1,31 @@
+{
+ "schema": 2,
+ "student": "Q36151150",
+ "email": "eason930111@gmail.com",
+ "head": "d5bc30e8900ffdaa4f5a9d05c14dcfec812ce00d",
+ "base": "fbb6899d1c3918dac71a377c223a2948b16ed708",
+ "upstream": "cac8a96ce4a35c8754f85b6d3858fe428bfb78c3",
+ "files": [
+  "software/programs/quiz-sine/routines.S"
+ ],
+ "change_sha256": "b4964fc964efc19eb2a882e14b55bbc96143c7ed42d643eb3f19dcdf236a0635",
+ "questions": [
+  {
+   "file": "software/programs/quiz-sine/routines.S",
+   "line": 59,
+   "exercise": null,
+   "quote": "    addi    sp, sp, -16",
+   "prompt": "What is this instruction for in your routine, and what would one call cost (more or fewer cycles, and why) without it?",
+   "answer": "It is the prologue: it opens a 16-byte stack frame by moving sp down 16, so 0(sp)..15(sp) belong to this call. The following sw save ra, s0 and s1 there. ra must be saved because quiz_sinq calls quiz_mulq15 (call overwrites ra). s0 and s1 must be saved because they hold u and u2 across the calls, and the rules require s0-s11 to come back unchanged. The frame is 16 bytes, not 12, to keep sp 16-byte aligned as the ABI requires.\nWithout it, one call runs one fewer ALU instruction, about one cycle less, but the routine breaks. The sw would write to 12/8/4(sp) above the old sp, overwriting the caller's frame. The epilogue's addi sp, sp, 16 would still run, so sp would come back 16 higher than on entry, breaking the rule that sp must be restored and misplacing everything the caller later reads through sp. Saving one cycle is not worth a corrupted stack."
+  },
+  {
+   "file": "software/programs/quiz-sine/routines.S",
+   "line": 21,
+   "exercise": null,
+   "quote": "    add     a0, a0, t0          # + 0x7FFF + lsb: round to nearest even",
+   "prompt": "What is this instruction for in your routine, and what would one call cost (more or fewer cycles, and why) without it?",
+   "answer": "It completes round-to-nearest, ties-to-even. The srli/andi before it put the lowest kept bit (bit 16, lsb) in t0, so the routine adds 0x7FFF + lsb to the pattern. If the dropped 16 bits L are above 0x8000, this carries into bit 16 (round up). If L is below 0x8000, it does not (round down). On an exact tie (L = 0x8000), it carries only when lsb is 1, so an odd result becomes even and an even one stays. The final srli by 16 then gives the BF16 pattern.\nWithout it, one call runs one fewer ALU instruction, about one cycle less, or three fewer if the now-useless srli/andi are removed too. But ties would always round toward zero instead of to even: whenever L = 0x8000 and the kept part is odd, the result is 1 ulp too small. For example, 0x3F818000 gives 0x3F81 instead of 0x3F82. All other inputs are unaffected."
+  }
+ ],
+ "answered_at": "2026-12-05T13:29:25+0800"
+}
