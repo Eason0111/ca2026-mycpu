@@ -1,0 +1,31 @@
+{
+ "schema": 2,
+ "student": "Q36151150",
+ "email": "eason930111@gmail.com",
+ "head": "fbb6899d1c3918dac71a377c223a2948b16ed708",
+ "base": "2ec253171e64a4b0ed21a1f620001db61171615a",
+ "upstream": "cac8a96ce4a35c8754f85b6d3858fe428bfb78c3",
+ "files": [
+  "software/programs/quiz-nn/routines.S"
+ ],
+ "change_sha256": "a9e925f7729d80525d2fc40f8b2b83cb636ba6ff018a81125150bd283449fd70",
+ "questions": [
+  {
+   "file": "software/programs/quiz-nn/routines.S",
+   "line": 72,
+   "exercise": null,
+   "quote": "    beqz    a1, mul16_done",
+   "prompt": "What is this instruction for in your routine, and what would one call cost (more or fewer cycles, and why) without it?",
+   "answer": "It is an early exit for b = 0 (after taking |b|). The loop tests at the bottom (bnez a1, mul16_loop), so its body always runs once. This branch skips straight to mul16_done, where the result is 0.\nWithout it the result is still correct: for b = 0 the loop runs once (andi gives 0, beqz skips the add, slli/srli leave a1 = 0, bnez falls through), and t0 stays 0.\nThe cost of one call depends on b. For b != 0, the common case, the call is one cycle shorter, because a not-taken branch is no longer executed. For b = 0, it takes more cycles: a full iteration of 5 instructions (andi, beqz, slli, srli, bnez) instead of one taken branch. If b is rarely 0, removing it is a net saving."
+  },
+  {
+   "file": "software/programs/quiz-nn/routines.S",
+   "line": 71,
+   "exercise": null,
+   "quote": "    li      t0, 0               # result",
+   "prompt": "What is this instruction for in your routine, and what would one call cost (more or fewer cycles, and why) without it?",
+   "answer": "It clears the accumulator: result = 0 in t0 (li t0, 0 is addi t0, zero, 0). The loop adds a into t0 for each 1 bit of |b|, so t0 must start at 0 for the result to be exactly a * |b|.\nWithout it, one call runs one fewer ALU instruction, about one cycle less; the loop is unchanged. But the result would be wrong: t0 is a caller-saved temporary with no defined value on entry, so the routine would return (old t0 + a*|b|), and the b = 0 early exit would return the old t0. In quiz_net, for example, t0 holds 16 (the loop bound) before the W[j]*u calls from the second iteration on, and 32767 (the clamp limit) before the diff*f call, so every product would be off by those values. Saving one cycle is not worth a wrong result."
+  }
+ ],
+ "answered_at": "2026-12-05T13:19:24+0800"
+}
