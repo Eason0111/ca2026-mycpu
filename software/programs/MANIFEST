@@ -47,3 +47,4 @@ quiz-enc   user     T1
 t4csrr     privileged T4
 t5store    privileged T5
 t4hazard   user       T4
+t3count    privileged T3
