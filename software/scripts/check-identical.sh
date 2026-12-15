@@ -12,6 +12,8 @@
 # Each <sw dir>/<platform>/<arch> must hold exactly <programs> ELFs.
 #
 # Usage: scripts/check-identical.sh <objcopy> <nm> <sw dir> <programs> <arch>...
+# OTHER=<platform> compares the mycpu builds with that platform's instead of
+# rv32emu's (OTHER=vexriscv for the term project's VexRiscv baseline).
 
 set -u -o pipefail
 
@@ -106,7 +108,7 @@ for arch; do
         [ -f "$elf" ] || continue
         count=$((count + 1))
         name=$(basename "$elf" .elf)
-        other=$sw/rv32emu/$arch/$name.elf
+        other=$sw/${OTHER:-rv32emu}/$arch/$name.elf
         if [ ! -f "$other" ]; then
             failed "$arch $name: $other is missing"
             continue

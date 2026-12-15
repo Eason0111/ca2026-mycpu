@@ -1,0 +1,23 @@
+# Term project: Compact Dynamic Branch Prediction for MyCPU's Five-Stage RISC-V Pipeline
+# Toolchain and revisions, recorded before the first measurement (Section 1).
+# Every result under results/ and every row of build/bench/*.csv is produced with these.
+
+MyCPU (T4 baseline)  Eason0111/ca2026-mycpu 81ac84b (Homework 3, T1-T5 complete),
+                     forked from sysprog21/ca2026-mycpu cac8a96
+VexRiscv             SpinalHDL/VexRiscv baf7dc82f855eddaf5b0a20a6802c526f127e38a
+                     (SpinalHDL 1.13.0, as its build.sbt pins)
+CoreMark             eembc/coremark 96a71e474305e2ba177bcc5427a46f5429582bc8 (2026-Q4 release)
+DureMark             sergev/duremark 59fc1bb6ecb0 (as vendored in software/benchmarks/duremark)
+Dhrystone            1.1-mc, software/benchmarks/dhrystone/dhrystone.c (rv32emu v1.3 tests/dhrystone.c)
+
+GCC                  xPack GNU RISC-V Embedded GCC 15.2.0 (release v15.2.0-1), binutils 2.45,
+                     prefix riscv-none-elf-
+Compiler flags       -O2 -march=rv32im_zicsr -mabi=ilp32 (software/Makefile CFLAGS),
+                     Dhrystone also -fno-inline -fno-builtin; one build for both cores
+Verilator            5.054 (docs/toolchain.md)
+Chisel               7.16.0, firtool 1.160.0, Scala 2.13.18, sbt 1.13.1 (build.sbt)
+rv32emu              v1.3, 73265fcc3eba2d7d643fb2f66f1a7ffefebf5e64 (reference instruction counts)
+
+Benchmark settings   Dhrystone LOOPS=500 (default), DureMark ITERATIONS=20 (default),
+                     CoreMark performance run, CM_ITERATIONS=40
+Memory timing        MyCPU I_WAIT=0 D_WAIT=0; VexRiscv: docs/vexriscv-config.md

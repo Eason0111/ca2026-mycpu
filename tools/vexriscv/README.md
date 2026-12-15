@@ -1,0 +1,30 @@
+<!-- SPDX-License-Identifier: MIT -->
+# VexRiscv baseline (term project)
+
+The VexRiscv core that MyCPU's branch predictors are compared with: its configuration, its RTL,
+its Verilator harness and its benchmark rows. What is compared and why is in
+[docs/vexriscv-config.md](../../docs/vexriscv-config.md).
+
+| File | What |
+|------|------|
+| `GenMyCpuBaseline.scala` | the generator, copied into a VexRiscv clone at the pinned commit and run with sbt |
+| `sim_main.cpp` | the Verilator harness: RAM at `0x80000000`, SimCtrl at `0x10001000`, `+i-wait`/`+d-wait` |
+| `vexriscv.vlt` | the lint waiver of the generated RTL (a third-party core) |
+| `Makefile` | `fetch`, `rtl`, `model`, `software`, `sim`, `bench`, `bench-all` |
+
+```shell
+make -C tools/vexriscv fetch                  # VexRiscv baf7dc82 -> externals/VexRiscv
+make -C tools/vexriscv rtl MODE=STATIC        # build/vexriscv/VexRiscv_STATIC.v
+make -C tools/vexriscv sim MODE=STATIC ELF=build/sw/vexriscv/rv32im_zicsr/dhrystone.elf
+make -C tools/vexriscv bench-all              # build/bench/vexriscv.csv, the three modes
+make -C tools/vexriscv bench MODE=STATIC I_WAIT=2 D_WAIT=2   # the optional run with wait states
+```
+
+The programs are those of `make -C software PLATFORM=vexriscv ARCH=rv32im_zicsr`: the same
+objects as the mycpu build, with `runtime/platform_vexriscv.c` in the platform slot.
+`make -C software check-identical-vexriscv` checks that the two builds differ only there, and
+`scripts/term-objdump.py` writes and compares the measured regions (`results/objdump/`).
+
+The rows have the columns of `scripts/bench-run.sh` without the hpm columns (`BENCH_HPM=0`):
+VexRiscv has no hpm events. `run_instret` is the count that the platform back end writes to
+SimCtrl before it exits.

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
-# Run the benchmarks (Dhrystone, DureMark and the QR encoder) on a task's
+# Run the benchmarks (Dhrystone, DureMark, CoreMark and the QR encoder) on a task's
 # Verilator model and write one CSV row per measured workload (BEN-03).
 #
 # Usage: bench-run.sh <Vsim> <elf dir> <QR_GF=bitwise elf dir> <task> <variant>
 # <arch> <out.csv>
 #
-# <elf dir> holds dhrystone.elf, duremark.elf and qrcode.elf (QR_GF=table, the
+# <elf dir> holds dhrystone.elf, duremark.elf, coremark.elf and qrcode.elf (QR_GF=table, the
 # default build); the other directory holds the qrcode.elf built with
 # QR_GF=bitwise. The QR encoder has one row per build and ECC level:
 # qrcode-<table|bitwise>-<L|M|Q|H>.
@@ -16,7 +16,8 @@
 #   cycles,instret                the program's own counts between its start
 #                                 and stop markers (its "perf:" lines)
 #   cpi                           cycles / instret, three decimals
-#   score,score_unit              DMIPS/MHz*1000 or DureMark/MHz*1000, if any
+#   score,score_unit              DMIPS/MHz*1000, DureMark/MHz*1000 or
+#                                 CoreMark/MHz*1000, if any
 #   run_cycles,run_instret        the harness's counts for the whole run, from
 #                                 reset to the write of SimCtrl EXIT
 #   run_cpi                       run_cycles / run_instret
@@ -34,7 +35,7 @@
 # hpm8, exactly (T3-04, BEN-04); a row for which it does not fails the script.
 #
 # <out.csv> is removed first, and written only if every run exits 0, the harness
-# reports its counts, and every workload prints its counts exactly once: 2 + 2 x
+# reports its counts, and every workload prints its counts exactly once: 3 + 2 x
 # 4 rows. Otherwise the script fails and leaves no <out.csv>, so a file of an
 # earlier run is never taken for this one's. Simulation is cycle-exact, so one
 # run per benchmark is enough and two runs give the same file. MAX_CYCLES
@@ -70,6 +71,9 @@ fi
 # the counters of T3-04 and their events (BEN-03), in the builds with Zicsr (T3
 # on)
 case $arch in *_zicsr* | rv32g*) hpm=1 ;; *) hpm=0 ;; esac
+# BENCH_HPM=0: a core without MyCPU's hpm events (the term project's VexRiscv baseline,
+# tools/vexriscv): no "perf: hpm" lines are expected, and the rows have no hpm columns.
+[ "${BENCH_HPM:-1}" = 0 ] && hpm=0
 
 fail=0
 error() {
@@ -206,6 +210,8 @@ scored dhrystone '^perf: cycles ([0-9]+)$' '^perf: instret ([0-9]+)$' \
     '^perf: DMIPS\/MHz\*1000 ([0-9]+)$' "DMIPS/MHz*1000"
 scored duremark '^perf: Cycles +: ([0-9]+)$' '^perf: Instret +: ([0-9]+)$' \
     '^perf: Total Score +: ([0-9]+) DureMark.*$' "DureMark/MHz*1000"
+scored coremark '^perf: cycles ([0-9]+)$' '^perf: instret ([0-9]+)$' \
+    '^perf: CoreMark\/MHz\*1000 ([0-9]+)$' "CoreMark/MHz*1000"
 qr table "$elfdir/qrcode.elf"
 qr bitwise "$bitwisedir/qrcode.elf"
 

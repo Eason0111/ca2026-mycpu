@@ -15,7 +15,8 @@ every task and writes
 Both depend on the CSV files only, so two runs of `make bench` give identical reports (the
 simulation is cycle-exact). It fails when a task's file is missing, has a malformed row or a
 (variant, arch, benchmark) twice, or has a number of rows other than its benchmark set gives: for
-each (variant, arch) a dhrystone, a duremark and eight qrcode-<table|bitwise>-<L|M|Q|H> rows.
+each (variant, arch) a dhrystone, a duremark, a coremark and eight qrcode-<table|bitwise>-<L|M|Q|H>
+rows.
 """
 
 import argparse
@@ -28,7 +29,7 @@ TASKS = ("T1", "T2", "T3", "T4", "T5")
 BASE = ["task", "variant", "arch", "benchmark", "cycles", "instret", "cpi", "score", "score_unit",
         "run_cycles", "run_instret", "run_cpi", "exit"]
 HPM = ["hpm_cycles", "hpm_instret"] + [f"hpm{i}" for i in range(1, 9)]
-WORKLOADS = ["dhrystone", "duremark"] + [f"qrcode-{gf}-{e}" for gf in ("table", "bitwise") for e in "LMQH"]
+WORKLOADS = ["dhrystone", "duremark", "coremark"] + [f"qrcode-{gf}-{e}" for gf in ("table", "bitwise") for e in "LMQH"]
 # The (variant, arch) configurations of each task's `make bench`, as (the variant's name up to its
 # first '+', arch): T1 one build, T2 and T3 both builds and the second divider latency, T4 and T5
 # three variants and both builds. A variant's options after '+' (a student's tick divisor or wait

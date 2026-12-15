@@ -29,8 +29,8 @@ same code, from their linker maps and ELF files (SW_DIR/<platform>/<arch>/):
 Then it runs the rv32emu build on rv32emu and the mycpu build on every model
 (LABEL=VSIM, for example T4/Forward=build/t4-forward/Vsim) and compares the
 program's own `instret` delta between the markers: on the CPU a `csrr instret`
-(minstret) and on rv32emu its `rdinstret`. Dhrystone and DureMark print one
-count each; the QR encoder (qrcode) prints one per ECC level. Any difference,
+(minstret) and on rv32emu its `rdinstret`. Dhrystone, DureMark and CoreMark print
+one count each; the QR encoder (qrcode) prints one per ECC level. Any difference,
 a run that exits non-zero, or a count printed other than once fails the check.
 
 With --csv the comparison is written there, one row per (model, arch,
@@ -51,6 +51,7 @@ import sys
 COUNTS = {
     "dhrystone": [("", re.compile(r"^perf: instret (\d+)$", re.M))],
     "duremark": [("", re.compile(r"^perf: Instret +: (\d+)$", re.M))],
+    "coremark": [("", re.compile(r"^perf: instret (\d+)$", re.M))],
     "qrcode": [
         ("-" + ecc, re.compile(r"^perf: ecc=" + ecc + r" cycles=\d+ instret=(\d+)$", re.M)) for ecc in "LMQH"
     ],
@@ -236,7 +237,7 @@ def main(argv):
     ap.add_argument("--csv")
     ap.add_argument("models", nargs="+", metavar="LABEL=VSIM")
     a = ap.parse_args(argv)
-    benches = a.bench or ["dhrystone", "duremark", "qrcode"]
+    benches = a.bench or ["dhrystone", "duremark", "coremark", "qrcode"]
     max_cycles = os.environ.get("MAX_CYCLES", "2000000000")
     models = []
     for m in a.models:

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Bare-metal programs and benchmarks for MyCPU.
 #
-#   make [all|<program>] [PLATFORM=mycpu|rv32emu] [ARCH=rv32i|rv32i_zicsr|...]
+#   make [all|<program>] [PLATFORM=mycpu|rv32emu|vexriscv] [ARCH=rv32i|rv32i_zicsr|...]
 #   make check-rv32emu    build for rv32emu, run every `user` program and compare
 #   make check-no-m       no M instruction in any no-M ELF; the M fixture has them
 #   make check-identical  the two platforms' ELFs differ only in the platform slot
@@ -13,7 +13,8 @@
 # Output: $(BUILD)/sw/<platform>/<arch>/<program>.{elf,dis,map}, where BUILD
 # defaults to the repository's build directory.
 #
-# Options: LOOPS=<n> (Dhrystone), ITERATIONS=<n> (DureMark), CONSOLE_UART=1
+# Options: LOOPS=<n> (Dhrystone), ITERATIONS=<n> (DureMark), CM_ITERATIONS=<n>
+# (CoreMark), CONSOLE_UART=1
 # (mycpu console through the UART instead of SimCtrl), and the QR_* and VGA
 # program variables below. Every option is part of the build identity:
 # changing one rebuilds what it affects.
@@ -67,8 +68,8 @@ OBJDUMP := $(CROSS)objdump
 OBJCOPY := $(CROSS)objcopy
 NM      := $(CROSS)nm
 
-ifeq ($(filter $(PLATFORM),mycpu rv32emu),)
-$(error PLATFORM must be mycpu or rv32emu, not '$(PLATFORM)')
+ifeq ($(filter $(PLATFORM),mycpu rv32emu vexriscv),)
+$(error PLATFORM must be mycpu, rv32emu or vexriscv, not '$(PLATFORM)')
 endif
 ifeq ($(filter $(QR_GF),table bitwise),)
 $(error QR_GF must be table or bitwise, not '$(QR_GF)')
@@ -116,6 +117,11 @@ dir_of        = $(filter %/$(1),$(PROGRAM_DIRS))
 QR_TEXT_H        := $(OBJ)/qrcode/qr_text_gen.h
 CFLAGS_dhrystone := -fno-inline -fno-builtin $(if $(LOOPS),-DLOOPS=$(LOOPS))
 CFLAGS_duremark  := $(if $(ITERATIONS),-DITERATIONS=$(ITERATIONS))
+# CoreMark: the performance run (seeds 0, 0, 0x66) with a fixed iteration count, long enough that
+# every core runs it for more than CoreMark's 10 seconds on the port's nominal 1 MHz clock
+# (benchmarks/coremark/README.md).
+CM_ITERATIONS    ?= 40
+CFLAGS_coremark  := -DPERFORMANCE_RUN=1 -DITERATIONS=$(CM_ITERATIONS)
 # The encoder's options, for every program that is built with qrcode/qr.c.
 QR_ENCODER_CFLAGS := -DQR_GF_$(if $(filter table,$(QR_GF)),TABLE,BITWISE) \
                      $(if $(QR_TEXT),-include $(QR_TEXT_H))
@@ -309,6 +315,13 @@ IDENTICAL_ARCHS := rv32i_zicsr rv32im_zicsr
 check-identical:
 	$(call build_both,$(IDENTICAL_ARCHS))
 	scripts/check-identical.sh $(OBJCOPY) $(NM) $(BUILD)/sw $(words $(PROGRAMS)) $(IDENTICAL_ARCHS)
+
+# Term project (docs/vexriscv-config.md): the same check between the mycpu and vexriscv builds of
+# rv32im_zicsr, the build that both cores are measured with.
+.PHONY: check-identical-vexriscv
+check-identical-vexriscv:
+	@for p in mycpu vexriscv; do $(MAKE) --no-print-directory all PLATFORM=$$p ARCH=rv32im_zicsr || exit 1; done
+	OTHER=vexriscv scripts/check-identical.sh $(OBJCOPY) $(NM) $(BUILD)/sw $(words $(PROGRAMS)) rv32im_zicsr
 
 # T5-10, step 1. ARCH and QR_GF select the build that is checked.
 check-qr:

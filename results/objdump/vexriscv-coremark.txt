@@ -1,0 +1,10 @@
+# coremark.elf: region 1 of 2, <main>, from the call of start_time to the call of stop_time
+jal <start_time>
+addi a0,sp,12
+jal <iterate>
+jal <stop_time>
+# coremark.elf: region 2 of 2, <main>, from the call of start_time to the call of stop_time
+jal <start_time>
+addi a0,sp,12
+jal <iterate>
+jal <stop_time>
