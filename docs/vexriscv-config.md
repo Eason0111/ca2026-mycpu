@@ -1,9 +1,10 @@
 <!-- SPDX-License-Identifier: MIT -->
 # VexRiscv Baseline Configuration
 
-> **Status: DRAFT, proposed to the instructor, not yet agreed.** Section 1 of the term project
-> requires the configuration to be chosen with the instructor and recorded here before the first
-> VexRiscv measurement. Nothing below has been measured yet.
+> **Status.** Proposed to the instructor on 2026-12-15. He answered on 2026-12-16: "Provide waveform
+> as evidence" (the configuration) and "Do measurements in advance" (the memory timing). The waveform
+> evidence and the measurements below answer both. Which mapping of the memory timing, and which
+> VexRiscv mode, the pass condition uses is his decision (see "Measured results").
 
 ## What is compared
 
@@ -89,6 +90,42 @@ measured runs use `w = 0` on both ports (`I_WAIT=0 D_WAIT=0`); the optional run 
 Alternative (if the instructor prefers equal absolute latency): MyCPU with `I_WAIT=1 D_WAIT=1`
 against VexRiscv with no added wait state.
 
+## Measured results (2026-12-17)
+
+Same ELF files (`rv32im_zicsr`, GCC 15.2.0, `-O2`), Verilator 5.054, `results/` in the repository.
+Dhrystone in DMIPS/MHz, DureMark and CoreMark per MHz. `W` is the wait states added to each core's
+own minimum: MyCPU answers `W` cycles after the request, VexRiscv `1 + W` cycles after the command.
+
+| Core | Memory: answer after | Dhrystone | DureMark | CoreMark |
+|------|----------------------|----------:|---------:|---------:|
+| VexRiscv `STATIC` | 1 cycle (`W = 0`) | 0.822 | 14.26 | 2.343 |
+| VexRiscv `DYNAMIC` | 1 cycle | 0.829 | 14.79 | 2.395 |
+| VexRiscv `DYNAMIC_TARGET` | 1 cycle | 0.873 | 16.03 | 2.573 |
+| VexRiscv `STATIC` | 3 cycles (`W = 2`) | 0.301 | 5.48 | 0.938 |
+| MyCPU T4 `Forward`, no predictor | same cycle (`W = 0`) | 0.833 | 15.82 | 2.609 |
+| MyCPU T4 `EarlyBranch`, no predictor | same cycle | 0.885 | 16.31 | 2.686 |
+| MyCPU T4 `Forward`, no predictor | 1 cycle (`I_WAIT=1 D_WAIT=1`) | 0.590 | 11.52 | 2.044 |
+| MyCPU T4 `EarlyBranch`, no predictor | 1 cycle | 0.645 | 11.86 | 2.107 |
+| MyCPU T4 `Forward`, no predictor | 2 cycles (`W = 2`) | 0.457 | 9.06 | 1.680 |
+| MyCPU T4 `EarlyBranch`, no predictor | 2 cycles | 0.507 | 9.31 | 1.734 |
+
+Every row ran to exit 0 with the same retired-instruction counts on both cores (Dhrystone 243,020,
+DureMark 921,133, CoreMark 11,528,899 between the markers).
+
+What this means for the pass condition:
+
+- **With the proposed mapping** (`W` added to each core's own minimum, `W = 0`), the unmodified T4
+  already exceeds VexRiscv `STATIC` (0.885 against 0.822 DMIPS/MHz on `EarlyBranch`, 0.833 on
+  `Forward`), and even `DYNAMIC_TARGET` (0.873). The pass condition, as it stands, needs no predictor.
+- **With equal absolute latency** (both answering one cycle after the request: MyCPU `I_WAIT=1
+  D_WAIT=1`, the same timing as T5's synchronous RAM), the unmodified T4 reaches 0.645, and a perfect
+  predictor (every flush bubble removed, hpm event 5) at most 0.681 on `EarlyBranch` and 0.721 on
+  `Forward`: below `STATIC`'s 0.822. In that run T4's Dhrystone loses 96,503 cycles waiting for the
+  data memory (hpm event 7) and 43,509 waiting for the instruction memory (event 6, as many as the
+  taken branches and jumps), while VexRiscv sends a data request in execute and takes the answer in
+  memory, so a one-cycle memory costs its pipeline nothing. The gap there is the memory path, which a branch predictor
+  cannot close.
+
 ## Waveform evidence
 
 The instructor asked (reply of 2026-12-16) for waveforms as evidence of the configuration.
@@ -101,7 +138,7 @@ then [`scripts/vexriscv-wave.py`](../scripts/vexriscv-wave.py) reads it and writ
 | What this document claims | What the waveform must show |
 |---------------------------|-----------------------------|
 | instruction and data buses answer `1 + W` cycles after the command | every `iBus` and every data read answered exactly `1 + W` cycles after its command |
-| `STATIC` predicts `jal` and backward branches in decode, nothing else | `IBusSimplePlugin_predictionJumpInterface_valid` pulses for the backward `bnez` (twice) and the `jal`, and for nothing else |
+| `STATIC` predicts `jal` and backward branches in decode, nothing else | `IBusSimplePlugin_predictionJumpInterface_valid` pulses each of the three times the backward `bnez` is decoded (the third, the loop exit, wrongly) and for the `jal`, and for nothing else |
 | the branch unit corrects the rest, in the memory stage | `BranchPlugin_jumpInterface_valid` pulses for the loop exit, the forward taken `bnez` and the `ret`, each while that branch's PC is the memory stage's |
 | the divider is iterative | the divider's counter runs for 32 cycles or more |
 

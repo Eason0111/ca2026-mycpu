@@ -1,0 +1,12 @@
+task,variant,arch,benchmark,cycles,instret,cpi,score,score_unit,run_cycles,run_instret,run_cpi,exit
+VexRiscv,STATIC+i2+d2,rv32im_zicsr,dhrystone,945083,243020,3.889,301,DMIPS/MHz*1000,1051668,270527,3.887,0
+VexRiscv,STATIC+i2+d2,rv32im_zicsr,duremark,3649150,921133,3.962,5480,DureMark/MHz*1000,3717272,938417,3.961,0
+VexRiscv,STATIC+i2+d2,rv32im_zicsr,coremark,42642940,11528899,3.699,938,CoreMark/MHz*1000,42828442,11575971,3.700,0
+VexRiscv,STATIC+i2+d2,rv32im_zicsr,qrcode-table-L,2466163,630122,3.914,-,-,12573130,3205187,3.923,0
+VexRiscv,STATIC+i2+d2,rv32im_zicsr,qrcode-table-M,2496390,637716,3.915,-,-,12573130,3205187,3.923,0
+VexRiscv,STATIC+i2+d2,rv32im_zicsr,qrcode-table-Q,3243061,825486,3.929,-,-,12573130,3205187,3.923,0
+VexRiscv,STATIC+i2+d2,rv32im_zicsr,qrcode-table-H,4030405,1023198,3.939,-,-,12573130,3205187,3.923,0
+VexRiscv,STATIC+i2+d2,rv32im_zicsr,qrcode-bitwise-L,2683720,695003,3.861,-,-,13852885,3586983,3.862,0
+VexRiscv,STATIC+i2+d2,rv32im_zicsr,qrcode-bitwise-M,2862490,746678,3.834,-,-,13852885,3586983,3.862,0
+VexRiscv,STATIC+i2+d2,rv32im_zicsr,qrcode-bitwise-Q,3647881,946013,3.856,-,-,13852885,3586983,3.862,0
+VexRiscv,STATIC+i2+d2,rv32im_zicsr,qrcode-bitwise-H,4333313,1114075,3.890,-,-,13852885,3586983,3.862,0

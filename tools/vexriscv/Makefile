@@ -9,7 +9,7 @@
 #   make sim ELF=<file> run one program
 #   make bench          Dhrystone, DureMark, CoreMark and the QR encoder on <MODE>
 #                       -> build/bench/vexriscv-parts/<mode>[-i<w>-d<w>].csv
-#   make bench-all      every MODE -> build/bench/vexriscv.csv
+#   make bench-all      every MODE -> build/bench/vexriscv.csv (I_WAIT and D_WAIT as for bench)
 #   make wave           the waveform of evidence.S on <MODE> and what it shows
 #                       -> build/vexriscv/wave/<mode>[-i<w>-d<w>].{vcd,md,png}
 #
@@ -85,8 +85,8 @@ bench: model software $(WRAPPER)
 
 bench-all:
 	@for m in $(MODES); do $(MAKE) --no-print-directory bench MODE=$$m || exit 1; done
-	@{ head -n 1 $(call BENCH_PART,STATIC); \
-	   for m in $(MODES); do tail -n +2 $(call BENCH_PART,$$m) || exit 1; done; } > $(BUILD)/bench/vexriscv.csv
+	@{ head -n 1 $(call BENCH_PART,STATIC) && \
+	   $(foreach m,$(MODES),tail -n +2 $(call BENCH_PART,$(m)) &&) true; } > $(BUILD)/bench/vexriscv.csv
 	@echo "bench-all: wrote $(BUILD)/bench/vexriscv.csv"
 
 # the waveform evidence of docs/vexriscv-config.md: evidence.S, traced, then read by

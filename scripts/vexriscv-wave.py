@@ -12,8 +12,8 @@ the predictions and the redirects, each with the instruction it concerns) and, i
 installed, a picture of the waveform.
 
 For STATIC it also checks what docs/vexriscv-config.md says: the instruction bus and the data bus
-answer 1 + W cycles after the command; the decode stage predicts the backward branch (twice) and the
-jal, and nothing else; the branch unit corrects the rest (the loop exit, the forward taken branch,
+answer 1 + W cycles after the command; the decode stage predicts the backward branch each of the three
+times it is decoded (the third time wrongly) and the jal, and nothing else; the branch unit corrects the rest (the loop exit, the forward taken branch,
 the ret) while the branch is in the memory stage; the divider keeps the memory stage busy for its
 iterations. Exit status 1 if a check fails, 2 if a signal it needs is not in the VCD (it then lists
 the names that come close, so the patterns below can be corrected).
@@ -230,8 +230,8 @@ def main():
         checks.append(("data bus answers a read 1 + D_WAIT cycles after the command",
                        bool(dlat) and set(dlat) == {1 + a.d_wait}))
         if "pred" in v:
-            checks.append(("decode predicts the backward bnez twice and the jal once, nothing else",
-                           sorted(t for _, t, _ in preds) == sorted([loop, loop, leaf])))
+            checks.append(("decode predicts the backward bnez taken all three times and the jal, nothing else",
+                           sorted(t for _, t, _ in preds) == sorted([loop, loop, loop, leaf])))
         checks.append(("the branch unit corrects the loop exit, the forward taken bnez and the ret",
                        sorted(t for _, t, _, _ in brs) == sorted([bnez_loop + 4, ahead, ahead + 4])))
         if "pc_m" in v:
