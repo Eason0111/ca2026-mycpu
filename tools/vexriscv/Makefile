@@ -10,6 +10,8 @@
 #   make bench          Dhrystone, DureMark, CoreMark and the QR encoder on <MODE>
 #                       -> build/bench/vexriscv-parts/<mode>[-i<w>-d<w>].csv
 #   make bench-all      every MODE -> build/bench/vexriscv.csv
+#   make wave           the waveform of evidence.S on <MODE> and what it shows
+#                       -> build/vexriscv/wave/<mode>[-i<w>-d<w>].{vcd,md,png}
 #
 # MODE=STATIC (the default), DYNAMIC or DYNAMIC_TARGET. I_WAIT and D_WAIT (default 0): the wait
 # states added to VexRiscv's one-cycle minimum on each bus (the mapping of
@@ -42,7 +44,7 @@ SW         := $(BUILD)/sw/vexriscv/$(ARCH)
 SW_BITWISE := $(BUILD)/sw-qr-bitwise-vexriscv
 BENCH_PART  = $(BUILD)/bench/vexriscv-parts/$(call mode,$(1))$(WAITS).csv
 
-.PHONY: fetch rtl model software sim bench bench-all clean
+.PHONY: fetch rtl model software sim bench bench-all wave clean
 fetch:
 	@$(ROOT)/scripts/fetch-repo.sh $(VEXRISCV_URL) $(VEXRISCV_COMMIT) $(VEXRISCV_DIR)
 
@@ -56,8 +58,9 @@ $(OUT)/VexRiscv_%.v: GenMyCpuBaseline.scala | fetch
 model: $(call MODEL_DIR,$(MODE))/Vsim
 $(OUT)/%/Vsim: sim_main.cpp vexriscv.vlt $(ROOT)/sim/elf.cpp $(ROOT)/sim/elf.h
 	@$(MAKE) --no-print-directory $(OUT)/VexRiscv_$$(echo $* | tr a-z- A-Z_).v
+	@mkdir -p $(OUT)/$*/obj
 	m=$$(echo $* | tr a-z- A-Z_); \
-	$(VERILATOR) --cc --exe --build -j 0 -O3 --x-assign fast --x-initial fast --noassert \
+	$(VERILATOR) --cc --exe --build -j 0 -O3 --x-assign fast --x-initial fast --noassert --trace \
 	    vexriscv.vlt --top-module VexRiscv_$$m --prefix Vcore -Mdir $(OUT)/$*/obj -o ../Vsim \
 	    -CFLAGS "-O2 -I$(ROOT)/sim" \
 	    $(OUT)/VexRiscv_$$m.v sim_main.cpp $(ROOT)/sim/elf.cpp
@@ -85,6 +88,23 @@ bench-all:
 	@{ head -n 1 $(call BENCH_PART,STATIC); \
 	   for m in $(MODES); do tail -n +2 $(call BENCH_PART,$$m) || exit 1; done; } > $(BUILD)/bench/vexriscv.csv
 	@echo "bench-all: wrote $(BUILD)/bench/vexriscv.csv"
+
+# the waveform evidence of docs/vexriscv-config.md: evidence.S, traced, then read by
+# scripts/vexriscv-wave.py (a Markdown report, its checks for STATIC, and a picture if matplotlib is
+# installed); the VCD opens in GTKWave or Surfer as well
+OBJDUMP  := $(RISCV)/bin/riscv-none-elf-objdump
+EVIDENCE := $(OUT)/evidence.elf
+WAVE      = $(OUT)/wave/$(call mode,$(MODE))$(WAITS)
+$(EVIDENCE): evidence.S
+	@mkdir -p $(OUT)
+	$(RISCV)/bin/riscv-none-elf-gcc -march=rv32im_zicsr -mabi=ilp32 -nostdlib -nostartfiles \
+	    -Wl,-N -Wl,--no-warn-rwx-segments -Wl,-Ttext=0x80000000 -Wl,-e,_start -Wl,--build-id=none $< -o $@
+
+wave: model $(EVIDENCE)
+	@mkdir -p $(OUT)/wave
+	$(call MODEL_DIR,$(MODE))/Vsim +elf=$(EVIDENCE) +i-wait=$(I_WAIT) +d-wait=$(D_WAIT) +trace=$(WAVE).vcd
+	python3 $(ROOT)/scripts/vexriscv-wave.py --vcd $(WAVE).vcd --elf $(EVIDENCE) --objdump $(OBJDUMP) \
+	    --mode $(MODE) --i-wait $(I_WAIT) --d-wait $(D_WAIT) --md $(WAVE).md --png $(WAVE).png
 
 clean:
 	rm -rf $(OUT) $(BUILD)/bench/vexriscv-parts $(BUILD)/bench/vexriscv.csv $(SW_BITWISE)

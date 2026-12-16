@@ -25,7 +25,9 @@ figures (1.21 DMIPS/MHz static, 1.38 dynamic with caches) are not the baseline.
 ## Proposed configuration
 
 VexRiscv's own demo `GenFullNoMmuNoCache` (RV32IM, five stages, no caches, no MMU), with three
-changes:
+changes. In this configuration the branch unit resolves branches and `jalr` in the memory stage, not in
+execute: the email of 2026-12-15 to the instructor said execute, which was wrong, and the waveform
+evidence below shows the memory stage.
 
 1. the fetch unit's branch prediction is a parameter: `STATIC`, `DYNAMIC` or `DYNAMIC_TARGET`;
 2. the user counters `cycle`/`cycleh` and `instret`/`instreth` are readable
@@ -43,9 +45,9 @@ changes:
 | `FullBarrelShifterPlugin` | |
 | `HazardSimplePlugin` | every bypass enabled, nothing pessimistic |
 | `MulPlugin` | the pipelined multiplier (execute, memory, write-back) |
-| `DivPlugin` | the iterative divider (one bit per cycle) |
+| `DivPlugin` | the iterative divider (one bit per cycle), in the memory stage (`MulDivIterativePlugin`) |
 | `CsrPlugin` | `CsrPluginConfig.small` with `ucycleAccess` and `uinstretAccess` read-only |
-| `BranchPlugin` | `earlyBranch = false` (branches resolve in execute), `catchAddressMisaligned = true` |
+| `BranchPlugin` | `earlyBranch = false`: branches and `jalr` resolve in the **memory** stage (`branchStage = if(earlyBranch) execute else memory`, `BranchPlugin.scala` line 62); `catchAddressMisaligned = true` |
 
 What each prediction mode is, in this commit's `IBusSimplePlugin`:
 
@@ -86,6 +88,24 @@ measured runs use `w = 0` on both ports (`I_WAIT=0 D_WAIT=0`); the optional run 
 
 Alternative (if the instructor prefers equal absolute latency): MyCPU with `I_WAIT=1 D_WAIT=1`
 against VexRiscv with no added wait state.
+
+## Waveform evidence
+
+The instructor asked (reply of 2026-12-16) for waveforms as evidence of the configuration.
+`make -C tools/vexriscv wave MODE=<mode> [I_WAIT=W D_WAIT=W]` runs
+[`tools/vexriscv/evidence.S`](../tools/vexriscv/evidence.S) with the harness's `+trace=` and writes
+`build/vexriscv/wave/<mode>[-i<w>-d<w>].vcd` (every signal of the core; it opens in GTKWave or Surfer),
+then [`scripts/vexriscv-wave.py`](../scripts/vexriscv-wave.py) reads it and writes a `.md` report and a
+`.png` picture. For `STATIC` the script checks, from the waveform:
+
+| What this document claims | What the waveform must show |
+|---------------------------|-----------------------------|
+| instruction and data buses answer `1 + W` cycles after the command | every `iBus` and every data read answered exactly `1 + W` cycles after its command |
+| `STATIC` predicts `jal` and backward branches in decode, nothing else | `IBusSimplePlugin_predictionJumpInterface_valid` pulses for the backward `bnez` (twice) and the `jal`, and for nothing else |
+| the branch unit corrects the rest, in the memory stage | `BranchPlugin_jumpInterface_valid` pulses for the loop exit, the forward taken `bnez` and the `ret`, each while that branch's PC is the memory stage's |
+| the divider is iterative | the divider's counter runs for 32 cycles or more |
+
+The results, with the picture, go in the development log.
 
 ## Harness
 

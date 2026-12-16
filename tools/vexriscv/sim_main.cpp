@@ -5,6 +5,7 @@
 // scripts/bench-run.sh can run both:
 //
 //   Vsim +elf=<file> [+max-cycles=N] [+i-wait=W] [+d-wait=W] [+marks]
+//        [+trace=<file.vcd> [+trace-start=N] [+trace-cycles=N]]
 //
 // Memory: 4 MiB of RAM at 0x80000000 (software/runtime/link.ld), loaded from
 // the ELF, and SimCtrl at 0x10001000 (software/runtime/include/mmio.h): PUTC
@@ -21,6 +22,12 @@
 // (the mapping of docs/vexriscv-config.md). A read reads the RAM, and a write
 // writes it, in the cycle the command is accepted, so the accesses happen in
 // program order.
+//
+// Waveform: +trace=<file.vcd> writes every signal of the core (VCD) for the
+// cycles from +trace-start (default 0) on, at most +trace-cycles of them
+// (default 100000). Cycle c is dumped at time 2c, with the inputs of that cycle
+// applied and clk low (what the rising edge samples), and at time 2c + 1, after
+// the edge.
 //
 // Exit codes: the code written to EXIT; 124 when +max-cycles is reached; 2 for
 // bad arguments, an unreadable ELF, or an access outside RAM and SimCtrl
@@ -41,6 +48,7 @@
 #include "Vcore.h"
 #include "elf.h"
 #include "verilated.h"
+#include "verilated_vcd_c.h"
 
 namespace
 {
@@ -150,8 +158,9 @@ bool parse_u64(const char *s, uint64_t *out)
 int main(int argc, char **argv)
 {
     Verilated::commandArgs(argc, argv);
-    std::string elf;
+    std::string elf, trace;
     uint64_t max_cycles = 2000000000ull, i_wait = 0, d_wait = 0;
+    uint64_t trace_start = 0, trace_cycles = 100000;
     Harness h;
     for (int i = 1; i < argc; i++) {
         const char *v;
@@ -165,6 +174,14 @@ int main(int argc, char **argv)
             ;
         else if ((v = value_of(argv[i], "+d-wait")) && parse_u64(v, &d_wait) &&
                  d_wait < 64)
+            ;
+        else if ((v = value_of(argv[i], "+trace")) && *v)
+            trace = v;
+        else if ((v = value_of(argv[i], "+trace-start")) &&
+                 parse_u64(v, &trace_start))
+            ;
+        else if ((v = value_of(argv[i], "+trace-cycles")) &&
+                 parse_u64(v, &trace_cycles))
             ;
         else if (std::strcmp(argv[i], "+marks") == 0)
             h.marks = true;
@@ -195,7 +212,24 @@ int main(int argc, char **argv)
         std::memcpy(&h.ram[s.addr - kRamBase], s.data.data(), s.data.size());
 
     auto ctx = std::make_unique<VerilatedContext>();
+    ctx->traceEverOn(true);
     auto top = std::make_unique<Vcore>(ctx.get());
+    std::unique_ptr<VerilatedVcdC> vcd;
+    if (!trace.empty()) {
+        vcd = std::make_unique<VerilatedVcdC>();
+        top->trace(vcd.get(), 99);
+        vcd->open(trace.c_str());
+        if (!vcd->isOpen()) {
+            std::fprintf(stderr, "vexriscv-sim: cannot write %s\n",
+                         trace.c_str());
+            return 2;
+        }
+    }
+    auto dump = [&](uint64_t time) {
+        if (vcd && h.cycle >= trace_start &&
+            h.cycle - trace_start < trace_cycles)
+            vcd->dump(time);
+    };
     top->timerInterrupt = 0;
     top->externalInterrupt = 0;
     top->softwareInterrupt = 0;
@@ -233,6 +267,7 @@ int main(int argc, char **argv)
         top->dBus_rsp_ready = drsp;
         top->dBus_rsp_data = drsp ? h.dbus.front().data : 0;
         top->eval();
+        dump(2 * h.cycle);
 
         // the commands of this cycle (cmd.ready is 1, so a valid command is
         // accepted)
@@ -260,10 +295,13 @@ int main(int argc, char **argv)
 
         top->clk = 1;
         top->eval();
+        dump(2 * h.cycle + 1);
         if (!h.exited)
             h.cycle++;
     }
     top->final();
+    if (vcd)
+        vcd->close();
     std::fflush(stdout);
     uint64_t instret =
         (static_cast<uint64_t>(h.instret_hi) << 32) | h.instret_lo;
