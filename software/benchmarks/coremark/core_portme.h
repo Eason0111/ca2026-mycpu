@@ -32,8 +32,14 @@
 #define COMPILER_VERSION "unknown"
 #endif
 #endif
-/* The flags are those of software/Makefile (CFLAGS and CFLAGS_coremark). */
-#define COMPILER_FLAGS "-O2 (software/Makefile)"
+/* The flags are those of software/Makefile (CFLAGS and CFLAGS_coremark).
+ * CoreMark prints COMPILER_FLAGS, which defaults to FLAGS_STR. */
+#ifndef FLAGS_STR
+#define FLAGS_STR "-O2 (software/Makefile)"
+#endif
+#ifndef COMPILER_FLAGS
+#define COMPILER_FLAGS FLAGS_STR
+#endif
 #define MEM_LOCATION   "STATIC"
 
 typedef signed short   ee_s16;
@@ -63,8 +69,13 @@ typedef ee_u32 CORE_TICKS;
 #ifndef PERFORMANCE_RUN
 #define PERFORMANCE_RUN 1
 #endif
+/* A fixed, nonzero count: 0 would make CoreMark calibrate it at run time.
+ * software/Makefile passes the same number (CM_ITERATIONS, README.md). */
 #ifndef ITERATIONS
-#error "CoreMark needs a fixed ITERATIONS (software/Makefile CM_ITERATIONS)"
+#define ITERATIONS 40
+#endif
+#if ITERATIONS <= 0
+#error "CoreMark needs a fixed nonzero ITERATIONS"
 #endif
 
 extern ee_u32 default_num_contexts;

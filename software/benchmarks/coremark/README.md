@@ -21,6 +21,9 @@ next to Dhrystone and DureMark in `make bench` (one `coremark` row per variant a
 `make -C software coremark` builds the performance run (seeds `0, 0, 0x66`, 2000 bytes
 of data) with the runtime flags (`-O2`, `-march=$(ARCH)`) and
 `-DPERFORMANCE_RUN=1 -DITERATIONS=$(CM_ITERATIONS)`. `CM_ITERATIONS` defaults to 40.
+`core_portme.h` defines `HAS_FLOAT` 0, `FLAGS_STR` (which CoreMark prints as `Compiler flags`)
+and a nonzero `ITERATIONS` of 40 for a build without `-DITERATIONS`; `TOTAL_DATA_SIZE` stays at
+CoreMark's 2000.
 
 ## Timing and the validity check
 

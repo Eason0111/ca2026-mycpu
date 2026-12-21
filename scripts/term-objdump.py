@@ -1,19 +1,23 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Term project, Section 1: the measured instruction sequences of MyCPU and VexRiscv are the same.
+"""Term project, Section 1.3 steps 7 to 9: the two builds run the same instructions.
 
-    term-objdump.py --objdump OBJDUMP --sw BUILD/sw --arch ARCH --out results/objdump
+    term-objdump.py [--objdump OBJDUMP] [--nm NM] --sw BUILD/sw [--arch ARCH] --out results/objdump
 
-For each benchmark it disassembles the mycpu and the vexriscv build (BUILD/sw/<platform>/<arch>/
-<benchmark>.elf, `objdump -d`), takes the instructions from the call of the start marker to the
-call of the stop marker in the function that makes both calls, removes the addresses and the
-encodings (a branch or jump target keeps its symbol, `<Proc1>` or `<main+0x40>`), and writes
-<out>/<platform>-<benchmark>.txt. It fails unless the two files of every benchmark are identical.
+For each benchmark (dhrystone, duremark and coremark) and each platform (mycpu and vexriscv) it
+runs `OBJDUMP -d --no-show-raw-insn` on BUILD/sw/<platform>/<arch>/<benchmark>.elf, keeps the
+instructions of .text whose address is below __platform_start (from `NM`), the startup code
+included, removes the address column, and writes <out>/<platform>-<benchmark>.txt. It fails
+unless the two files of every benchmark are identical, that is, unless
+`diff <out>/mycpu-<benchmark>.txt <out>/vexriscv-<benchmark>.txt` prints nothing.
 
-The markers are the functions that bracket each benchmark's timed region: bench_mark_start and
-bench_mark_stop for Dhrystone and DureMark, and CoreMark's start_time and stop_time (which call
-them). The code the region calls lies outside it; that every byte of it is the same in both builds
-is `make -C software check-identical-vexriscv`.
+Only the platform slot (the 1024 bytes from __platform_start, software/runtime/link.ld) differs
+between the two builds; `make -C software check-identical-vexriscv` checks the bytes and the
+symbol addresses. One thing in objdump's text depends on the slot even so: objdump names an
+address after the nearest symbol below it, and the first bytes of .rodata, which hold no symbol of
+their own, are named after the last symbol of the slot (`# 8000234c <__platform_end+0x110>`), whose
+place depends on the size of the back end. Such a name, of a slot symbol other than the five entry
+points, is removed and the address it names is kept (`# 8000234c`). Nothing else is changed.
 """
 
 import argparse
@@ -22,80 +26,73 @@ import re
 import subprocess
 import sys
 
-MARKERS = {
-    "dhrystone": ("bench_mark_start", "bench_mark_stop"),
-    "duremark": ("bench_mark_start", "bench_mark_stop"),
-    "coremark": ("start_time", "stop_time"),
-}
+BENCHMARKS = ("dhrystone", "duremark", "coremark")
 PLATFORMS = ("mycpu", "vexriscv")
 
-FUNC = re.compile(r"^[0-9a-f]+ <([^>]+)>:$")
-INSN = re.compile(r"^\s*[0-9a-f]+:\s+[0-9a-f]+\s+(\S.*)$")
-TARGET = re.compile(r"\b[0-9a-f]+ (<[^>]+>)")
+SLOT = 1024  # bytes, as in software/runtime/link.ld
+ENTRIES = {"__platform_start", "platform_putchar", "platform_exit", "bench_mark_start",
+           "bench_mark_stop", "platform_init"}
+SECTION = re.compile(r"^Disassembly of section (\S+):$")
+INSN = re.compile(r"^\s*([0-9a-f]+):\t(.*)$")
 
 
-def functions(dis):
-    """{name: [instruction text without address and encoding]} in program order."""
-    out, cur = {}, None
-    for line in dis.splitlines():
-        m = FUNC.match(line)
+def platform_slot(nm, elf):
+    """The address of __platform_start (from `nm`) and the names of the slot's other symbols."""
+    out = subprocess.run([nm, elf], check=True, capture_output=True, text=True).stdout
+    syms = [(int(f[0], 16), f[2]) for f in (line.split() for line in out.splitlines()) if len(f) == 3]
+    starts = [a for a, n in syms if n == "__platform_start"]
+    if not starts:
+        raise SystemExit(f"term-objdump: {elf}: no __platform_start symbol")
+    start = starts[0]
+    return start, {n for a, n in syms if start <= a < start + SLOT and n not in ENTRIES}
+
+
+def instructions(objdump, elf, limit, slot_names):
+    """The .text instructions below `limit`, in address order, without the address column and
+    without the names of `slot_names` (module docstring)."""
+    name = re.compile(r" <(" + "|".join(map(re.escape, sorted(slot_names))) + r")(\+0x[0-9a-f]+)?>") \
+        if slot_names else None
+    out = subprocess.run([objdump, "-d", "--no-show-raw-insn", elf], check=True,
+                         capture_output=True, text=True).stdout
+    section, keep = None, []
+    for line in out.splitlines():
+        m = SECTION.match(line)
         if m:
-            cur = out.setdefault(m.group(1), [])
+            section = m.group(1)
             continue
         m = INSN.match(line)
-        if m and cur is not None:
-            text = " ".join(m.group(1).split("#")[0].split())
-            cur.append(TARGET.sub(r"\1", text))
-    return out
-
-
-def region(elf, objdump, start, stop):
-    dis = subprocess.run([objdump, "-d", "--no-show-raw-insn", elf], check=True, capture_output=True,
-                         text=True).stdout
-    # --no-show-raw-insn drops the encoding column; put a placeholder back for INSN
-    dis = re.sub(r"^(\s*[0-9a-f]+:)\s+", r"\1 00 ", dis, flags=re.M)
-    found = []
-    for name, insns in functions(dis).items():
-        calls = [(i, t.split()[-1]) for i, t in enumerate(insns)
-                 if t.split()[0] in ("jal", "call") and t.endswith((f"<{start}>", f"<{stop}>"))]
-        # every call of the start marker up to the next call of the stop marker (CoreMark's main has
-        # two such regions: the timed run, and the calibration run that a fixed ITERATIONS skips)
-        for k, (i, t) in enumerate(calls):
-            if t == f"<{start}>" and k + 1 < len(calls) and calls[k + 1][1] == f"<{stop}>":
-                found.append((name, insns[i:calls[k + 1][0] + 1]))
-    if not found:
-        raise SystemExit(f"term-objdump: {elf}: no call of {start} followed by a call of {stop}")
-    out = []
-    for n, (name, insns) in enumerate(found, 1):
-        out.append(f"# {os.path.basename(elf)}: region {n} of {len(found)}, <{name}>, from the call of "
-                   f"{start} to the call of {stop}")
-        out += insns
-    return out
+        if m and section == ".text" and int(m.group(1), 16) < limit:
+            text = m.group(2).rstrip()
+            keep.append(name.sub("", text) if name else text)
+    if not keep:
+        raise SystemExit(f"term-objdump: {elf}: no .text instruction below __platform_start")
+    return keep
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--objdump", required=True)
+    ap.add_argument("--objdump", default="riscv-none-elf-objdump")
+    ap.add_argument("--nm", default="riscv-none-elf-nm")
     ap.add_argument("--sw", required=True, help="BUILD/sw")
     ap.add_argument("--arch", default="rv32im_zicsr")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     bad = 0
-    for bench, (start, stop) in MARKERS.items():
-        texts = {}
+    for bench in BENCHMARKS:
+        texts, starts = {}, {}
         for plat in PLATFORMS:
             elf = os.path.join(a.sw, plat, a.arch, bench + ".elf")
             if not os.path.isfile(elf):
                 raise SystemExit(f"term-objdump: missing {elf} (make -C software all PLATFORM={plat} "
                                  f"ARCH={a.arch})")
-            lines = region(elf, a.objdump, start, stop)
-            texts[plat] = lines
+            starts[plat], slot_names = platform_slot(a.nm, elf)
+            texts[plat] = instructions(a.objdump, elf, starts[plat], slot_names)
             with open(os.path.join(a.out, f"{plat}-{bench}.txt"), "w", encoding="utf-8") as f:
-                f.write("\n".join(lines) + "\n")
-        same = texts["mycpu"] == texts["vexriscv"]
-        count = sum(not t.startswith("#") for t in texts["mycpu"])
-        print(f"{'PASS' if same else 'FAIL'} {bench}: {count} instructions between the markers")
+                f.write("\n".join(texts[plat]) + "\n")
+        same = texts["mycpu"] == texts["vexriscv"] and starts["mycpu"] == starts["vexriscv"]
+        print(f"{'PASS' if same else 'FAIL'} {bench}: {len(texts['mycpu'])} instructions below "
+              f"__platform_start = 0x{starts['mycpu']:08x}")
         bad += not same
     if bad:
         print("term-objdump: FAIL (diff the files under " + a.out + ")", file=sys.stderr)
