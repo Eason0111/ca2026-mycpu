@@ -20,6 +20,7 @@ the names that come close, so the patterns below can be corrected).
 """
 
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -42,8 +43,15 @@ SIGNALS = {
     "pc_m": [r"\.execute_to_memory_PC$", r"\.memory_PC$"],
     "divcnt": [r"div_counter_value$"],
     "mstuck": [r"\.memory_arbitration_isStuck$"],
+    # each stage's valid bit: a stage's PC is an instruction only while the stage is valid
+    "v_d": [r"\.decode_arbitration_isValid$"],
+    "v_e": [r"\.execute_arbitration_isValid$"],
+    "v_m": [r"\.memory_arbitration_isValid$"],
+    "v_w": [r"\.writeBack_arbitration_isValid$"],
 }
 OPTIONAL = {"pc_d", "pc_e", "pc_m", "divcnt", "mstuck", "pred", "predpc"}
+# the stages, with the keys of their PC and of their valid bit
+STAGES = (("decode", "pc_d", "v_d"), ("execute", "pc_e", "v_e"), ("memory", "pc_m", "v_m"))
 
 
 def parse_vcd(path, wanted):
@@ -168,7 +176,7 @@ def main():
 
     rows, checks = [], []
     iq, dq, ilat, dlat = [], [], [], []
-    preds, brs, div_busy = [], [], 0
+    preds, brs, br_valid, div_busy = [], [], [], 0
     for i, c in enumerate(cycles):
         ev = []
         if v["icmd"][i]:
@@ -192,18 +200,22 @@ def main():
             preds.append((c, tgt, v["pc_d"][i] if "pc_d" in v else None))
             ev.append(f"**decode prediction -> {hx(tgt)}**")
         if v["br"][i]:
+            br_valid.append(bool(v["v_m"][i]))
             brs.append((c, v["brpc"][i], v["pc_m"][i] if "pc_m" in v else None,
                         v["pc_e"][i] if "pc_e" in v else None))
             ev.append(f"**branch unit redirect -> {hx(v['brpc'][i])}**")
         if "divcnt" in v and v["divcnt"][i]:
             div_busy += 1
             ev.append(f"div counter {v['divcnt'][i]}")
-        stage = " / ".join(hx(v[k][i]) if k in v else "-" for k in ("pc_d", "pc_e", "pc_m"))
-        rows.append(f"| {c} | {stage} | {'; '.join(ev)} |")
+        # a PC in parentheses belongs to a stage that is not valid in this cycle
+        stage = " / ".join((hx(v[k][i]) if v[vk][i] else f"({hx(v[k][i])})") if k in v else "-"
+                           for _, k, vk in STAGES)
+        valid = "".join(("1" if v[k][i] else "0") for k in ("v_d", "v_e", "v_m", "v_w"))
+        rows.append(f"| {c} | {valid} | {stage} | {'; '.join(ev)} |")
 
     want = 1
     md = [f"# VexRiscv `{a.mode}` waveform evidence (`I_WAIT={a.i_wait} D_WAIT={a.d_wait}`)", "",
-          f"Trace: `{a.vcd}`, program `{a.elf}` (tools/vexriscv/evidence.S), {len(cycles)} cycles.", "",
+          f"Trace: `{os.path.basename(a.vcd)}`, program `tools/vexriscv/evidence.S`, {len(cycles)} cycles.", "",
           "Signals read: " + ", ".join(f"`{k}` = `{n}`" for k, n in sorted(pick.items())), "", "## Summary", ""]
     md.append(f"- Instruction bus: {len(ilat)} answers, cmd-to-answer latency "
               f"{sorted(set(ilat))} cycles (expected {want + a.i_wait}).")
@@ -236,14 +248,17 @@ def main():
                        sorted(t for _, t, _, _ in brs) == sorted([bnez_loop + 4, ahead, ahead + 4])))
         if "pc_m" in v:
             src = {bnez_loop + 4: bnez_loop, ahead: ahead - 12, ahead + 4: leaf}
-            checks.append(("each redirect comes while its branch is in the memory stage",
-                           all(m == src.get(t) for _, t, m, _ in brs)))
+            checks.append(("each redirect comes while its branch is in the memory stage, and the stage is valid",
+                           all(m == src.get(t) for _, t, m, _ in brs) and all(mv for mv in br_valid)))
         checks.append(("the divider counts for its 32 iterations or more", div_busy >= 32))
         del base
         md += ["", "## Checks of docs/vexriscv-config.md", ""]
         md += [f"- {'PASS' if ok else 'FAIL'}: {what}" for what, ok in checks]
 
-    md += ["", "## Cycles", "", "| cycle | PC in decode / execute / memory | events |", "|---|---|---|"] + rows
+    md += ["", "## Cycles", "",
+           "`valid` is `arbitration_isValid` of decode, execute, memory and write-back (1 = valid). A PC in",
+           "parentheses belongs to a stage that is not valid in that cycle: it is not an instruction.", "",
+           "| cycle | valid D E M W | PC in decode / execute / memory | events |", "|---|---|---|---|"] + rows
     with open(a.md, "w", encoding="utf-8") as f:
         f.write("\n".join(md) + "\n")
     print(f"vexriscv-wave: wrote {a.md}")
@@ -259,8 +274,9 @@ def main():
         else:
             lanes = [("iBus cmd", "icmd", "ipc"), ("iBus rsp", "irsp", None),
                      ("decode prediction", "pred", "predpc"), ("branch redirect", "br", "brpc"),
-                     ("PC in decode", None, "pc_d"), ("PC in execute", None, "pc_e"),
-                     ("PC in memory", None, "pc_m"), ("div counter", None, "divcnt"),
+                     ("decode valid", "v_d", "pc_d"), ("execute valid", "v_e", "pc_e"),
+                     ("memory valid", "v_m", "pc_m"), ("write-back valid", "v_w", None),
+                     ("div counter", None, "divcnt"),
                      ("dBus cmd", "dcmd", "daddr"), ("dBus rsp", "drsp", None)]
             lanes = [ln for ln in lanes if (ln[1] is None or ln[1] in v) and (ln[2] is None or ln[2] in v)]
             fig, ax = plt.subplots(figsize=(max(10, len(cycles) * 0.22), 0.55 * len(lanes) + 1))
@@ -284,7 +300,7 @@ def main():
             ax.set_xticks(range(0, len(cycles), 5))
             ax.set_ylim(-0.5, len(lanes) * 1.5)
             ax.set_yticks([])
-            ax.set_xlabel("cycle (values: low 16 bits, hex)")
+            ax.set_xlabel("cycle (values: low 16 bits, hex; a stage's PC is shown only while it is valid)")
             ax.set_title(f"VexRiscv {a.mode}, I_WAIT={a.i_wait} D_WAIT={a.d_wait}: tools/vexriscv/evidence.S")
             fig.tight_layout()
             fig.savefig(a.png, dpi=150)

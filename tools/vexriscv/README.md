@@ -8,16 +8,19 @@ its Verilator harness and its benchmark rows. What is compared and why is in
 | File | What |
 |------|------|
 | `GenMyCpuBaseline.scala` | the generator, copied into a VexRiscv clone at the pinned commit and run with sbt |
-| `sim_main.cpp` | the Verilator harness: RAM at `0x80000000`, SimCtrl at `0x10001000`, `+i-wait`/`+d-wait`, `+trace=<file.vcd>` |
-| `vexriscv.vlt` | the lint waiver of the generated RTL (a third-party core) |
+| `sim_main.cpp` | the Verilator harness: RAM at `0x80000000`, SimCtrl at `0x10001000`, `+i-wait`/`+d-wait`, `+trace=<file.vcd>`, the misprediction counter |
+| `vexriscv.vlt` | the lint waiver of the generated RTL (a third-party core), and the three signals the misprediction counter reads |
+| `results.py` | `results/vexriscv/<MODE>.csv` from the rows of `bench-all` (term project, Section 1.4) |
 | `evidence.S` | a short program for the waveform evidence (`make wave`; `scripts/vexriscv-wave.py` reads the trace) |
-| `Makefile` | `fetch`, `rtl`, `model`, `software`, `sim`, `bench`, `bench-all` |
+| `Makefile` | `fetch`, `rtl`, `model`, `software`, `sim`, `bench`, `bench-all`, `results`, `mispredicts`, `wave` |
 
 ```shell
 make -C tools/vexriscv fetch                  # VexRiscv baf7dc82 -> externals/VexRiscv
 make -C tools/vexriscv rtl MODE=STATIC        # build/vexriscv/VexRiscv_STATIC.v
 make -C tools/vexriscv sim MODE=STATIC ELF=build/sw/vexriscv/rv32im_zicsr/dhrystone.elf
 make -C tools/vexriscv bench-all              # build/bench/vexriscv.csv, the three modes
+make -C tools/vexriscv results                # results/vexriscv/<MODE>.csv (I_WAIT=0 D_WAIT=0)
+make -C tools/vexriscv mispredicts            # the mispredictions between the markers, each mode
 make -C tools/vexriscv bench MODE=STATIC I_WAIT=2 D_WAIT=2   # the optional run with wait states
 make -C tools/vexriscv wave MODE=STATIC       # build/vexriscv/wave/static.{vcd,md,png}
 ```

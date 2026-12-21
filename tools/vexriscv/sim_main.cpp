@@ -29,11 +29,22 @@
 // applied and clk low (what the rising edge samples), and at time 2c + 1, after
 // the edge.
 //
+// Mispredictions (docs/vexriscv-config.md, "Predictor size and
+// mispredictions"): a wrong prediction of a conditional branch, jal or jalr is
+// corrected by BranchPlugin's jumpInterface, in the memory stage (earlyBranch =
+// false); the harness counts one misprediction in each cycle in which
+// jumpInterface is valid and the memory stage fires (moves its instruction on).
+// For each region from a MARK 1 (bench_mark_start) to the next MARK 2
+// (bench_mark_stop) it prints "mispredict region=<k> cycles=<c> instret=<i>
+// mispredicts=<m>" on stderr, the counts of that region (instret from the core's
+// minstret register, read when the harness sees each MARK write).
+//
 // Exit codes: the code written to EXIT; 124 when +max-cycles is reached; 2 for
 // bad arguments, an unreadable ELF, or an access outside RAM and SimCtrl
 // (reported with its address). On exit it prints "cycles=<n> instret=<m>" on
 // stderr: the cycles from the end of reset to the cycle of the EXIT write, and
-// the count the program wrote to INSTRET.
+// the count the program wrote to INSTRET; then "mispredicts=<n>", the count of
+// the whole run.
 
 #include <cinttypes>
 #include <cstdint>
@@ -49,6 +60,16 @@
 #include "elf.h"
 #include "verilated.h"
 #include "verilated_vcd_c.h"
+
+// VEX_TOP is the top module, VexRiscv_<MODE> (from the Makefile). The signals
+// that vexriscv.vlt makes public are members of its class, Vcore_<VEX_TOP>,
+// which the model reaches as its member <VEX_TOP>.
+#define VEX_STR2(x) #x
+#define VEX_STR(x) VEX_STR2(x)
+#define VEX_CAT2(a, b) a##b
+#define VEX_CAT(a, b) VEX_CAT2(a, b)
+#include VEX_STR(VEX_CAT(Vcore_, VEX_TOP).h)
+#define VEX_SIGNAL(model, signal) ((model)->VEX_TOP->signal)
 
 namespace
 {
@@ -70,6 +91,11 @@ struct Harness {
     uint64_t cycle = 0;
     uint32_t instret_lo = 0, instret_hi = 0;
     bool exited = false, marks = false;
+    // the misprediction counter, and its values at the last MARK 1
+    uint64_t mispredicts = 0, minstret = 0;
+    uint64_t mark_cycle = 0, mark_minstret = 0, mark_mispredicts = 0;
+    bool in_region = false;
+    unsigned regions = 0;
     int exit_code = 0;
     bool fault = false;
 
@@ -112,6 +138,21 @@ struct Harness {
                 if (marks)
                     std::fprintf(stderr, "mark %u cycle=%" PRIu64 "\n", data,
                                  cycle);
+                if (data == 1) {
+                    in_region = true;
+                    mark_cycle = cycle;
+                    mark_minstret = minstret;
+                    mark_mispredicts = mispredicts;
+                } else if (data == 2 && in_region) {
+                    in_region = false;
+                    std::fprintf(stderr,
+                                 "mispredict region=%u cycles=%" PRIu64
+                                 " instret=%" PRIu64 " mispredicts=%" PRIu64
+                                 "\n",
+                                 ++regions, cycle - mark_cycle,
+                                 minstret - mark_minstret,
+                                 mispredicts - mark_mispredicts);
+                }
                 break;
             default:
                 std::fprintf(stderr, "vexriscv-sim: write to SimCtrl+0x%03x\n",
@@ -268,6 +309,10 @@ int main(int argc, char **argv)
         top->dBus_rsp_data = drsp ? h.dbus.front().data : 0;
         top->eval();
         dump(2 * h.cycle);
+        h.minstret = VEX_SIGNAL(top, CsrPlugin_minstret);
+        if (VEX_SIGNAL(top, BranchPlugin_jumpInterface_valid) &&
+            VEX_SIGNAL(top, memory_arbitration_isFiring))
+            h.mispredicts++;
 
         // the commands of this cycle (cmd.ready is 1, so a valid command is
         // accepted)
@@ -307,5 +352,6 @@ int main(int argc, char **argv)
         (static_cast<uint64_t>(h.instret_hi) << 32) | h.instret_lo;
     std::fprintf(stderr, "cycles=%" PRIu64 " instret=%" PRIu64 "\n",
                  h.cycle + 1, instret);
+    std::fprintf(stderr, "mispredicts=%" PRIu64 "\n", h.mispredicts);
     return h.exit_code;
 }

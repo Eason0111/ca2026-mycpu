@@ -6,3 +6,7 @@
 lint_off -file "*VexRiscv_*.v"
 lint_off -rule UNOPTPUBLIC -file "*VexRiscv_*.v"
 lint_off -rule UNOPTFLAT -file "*VexRiscv_*.v"
+// The misprediction counter of sim_main.cpp reads three signals of the core.
+public_flat_rd -module "VexRiscv_*" -var "BranchPlugin_jumpInterface_valid"
+public_flat_rd -module "VexRiscv_*" -var "memory_arbitration_isFiring"
+public_flat_rd -module "VexRiscv_*" -var "CsrPlugin_minstret"

@@ -10,6 +10,10 @@
 #   make bench          Dhrystone, DureMark, CoreMark and the QR encoder on <MODE>
 #                       -> build/bench/vexriscv-parts/<mode>[-i<w>-d<w>].csv
 #   make bench-all      every MODE -> build/bench/vexriscv.csv (I_WAIT and D_WAIT as for bench)
+#   make results        bench-all at I_WAIT=0 D_WAIT=0, then results/vexriscv/<MODE>.csv
+#                       (Dhrystone, DureMark and CoreMark; term project Section 1.4)
+#   make mispredicts    the misprediction count of each mode between the markers, from the
+#                       harness (docs/vexriscv-config.md), for Dhrystone, DureMark and CoreMark
 #   make wave           the waveform of evidence.S on <MODE> and what it shows
 #                       -> build/vexriscv/wave/<mode>[-i<w>-d<w>].{vcd,md,png}
 #
@@ -44,7 +48,7 @@ SW         := $(BUILD)/sw/vexriscv/$(ARCH)
 SW_BITWISE := $(BUILD)/sw-qr-bitwise-vexriscv
 BENCH_PART  = $(BUILD)/bench/vexriscv-parts/$(call mode,$(1))$(WAITS).csv
 
-.PHONY: fetch rtl model software sim bench bench-all wave clean
+.PHONY: fetch rtl model software sim bench bench-all results mispredicts wave clean
 fetch:
 	@$(ROOT)/scripts/fetch-repo.sh $(VEXRISCV_URL) $(VEXRISCV_COMMIT) $(VEXRISCV_DIR)
 
@@ -62,7 +66,7 @@ $(OUT)/%/Vsim: sim_main.cpp vexriscv.vlt $(ROOT)/sim/elf.cpp $(ROOT)/sim/elf.h
 	m=$$(echo $* | tr a-z- A-Z_); \
 	$(VERILATOR) --cc --exe --build -j 0 -O3 --x-assign fast --x-initial fast --noassert --trace \
 	    vexriscv.vlt --top-module VexRiscv_$$m --prefix Vcore -Mdir $(OUT)/$*/obj -o ../Vsim \
-	    -CFLAGS "-O2 -I$(ROOT)/sim" \
+	    -CFLAGS "-O2 -I$(ROOT)/sim -DVEX_TOP=VexRiscv_$$m" \
 	    $(OUT)/VexRiscv_$$m.v sim_main.cpp $(ROOT)/sim/elf.cpp
 
 software:
@@ -88,6 +92,24 @@ bench-all:
 	@{ head -n 1 $(call BENCH_PART,STATIC) && \
 	   $(foreach m,$(MODES),tail -n +2 $(call BENCH_PART,$(m)) &&) true; } > $(BUILD)/bench/vexriscv.csv
 	@echo "bench-all: wrote $(BUILD)/bench/vexriscv.csv"
+
+# Section 1.4: the baseline rows, at the wait states of the baseline run (0 on both buses)
+RESULTS ?= $(ROOT)/results/vexriscv
+results:
+	@test -z "$(WAITS)" || { echo "results: the baseline runs at I_WAIT=0 D_WAIT=0"; exit 1; }
+	@$(MAKE) --no-print-directory bench-all
+	python3 results.py --csv $(BUILD)/bench/vexriscv.csv --out $(RESULTS)
+
+# the harness's misprediction counts (sim_main.cpp): one "mispredict region=1 ..." line per run
+mispredicts: software
+	@for m in $(MODES); do \
+	    $(MAKE) --no-print-directory model MODE=$$m || exit 1; \
+	    for b in dhrystone duremark coremark; do \
+	        printf '%s %s: ' $$m $$b; \
+	        $(OUT)/$$(echo $$m | tr A-Z_ a-z-)/Vsim +elf=$(SW)/$$b.elf +i-wait=$(I_WAIT) +d-wait=$(D_WAIT) \
+	            2>&1 >/dev/null | grep '^mispredict region=' || exit 1; \
+	    done; \
+	done
 
 # the waveform evidence of docs/vexriscv-config.md: evidence.S, traced, then read by
 # scripts/vexriscv-wave.py (a Markdown report, its checks for STATIC, and a picture if matplotlib is

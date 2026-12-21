@@ -12,3 +12,8 @@ expected.txt whitespace=-blank-at-eof,-trailing-space
 /5-soc/doc/bus-waves.png binary
 /handout/img/*.png binary
 /web/examples/**/uart.bin binary
+
+# The waveform evidence of docs/vexriscv-config.md: the VCDs keep the simulator's bytes, and
+# the pictures are committed on purpose.
+/results/wave/*.vcd whitespace=-blank-at-eof,-trailing-space
+/results/wave/*.png binary
