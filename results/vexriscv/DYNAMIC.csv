@@ -1,0 +1,4 @@
+task,variant,arch,benchmark,cycles,instret,cpi,score,score_unit,run_cycles,run_instret,run_cpi,exit
+VexRiscv,DYNAMIC,rv32im_zicsr,dhrystone,343056,243020,1.412,829,DMIPS/MHz*1000,383111,270505,1.416,0
+VexRiscv,DYNAMIC,rv32im_zicsr,duremark,1352403,921133,1.468,14788,DureMark/MHz*1000,1381529,938439,1.472,0
+VexRiscv,DYNAMIC,rv32im_zicsr,coremark,16695601,11528899,1.448,2395,CoreMark/MHz*1000,16765072,11575972,1.448,0
