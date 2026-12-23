@@ -1,0 +1,15 @@
+perf: hpm cycles=1264448 instret=921147 events=0,142033,0,59183,284066,0,0,52
+
+DureMark 1.0 Results
+=======================
+Iterations      : 20
+perf: Cycles          : 1264259
+perf: Instret         : 921133
+perf: List Workload   : 528 permille
+perf: Matrix Workload : 214 permille
+perf: State Workload  : 256 permille
+perf: Total Score     : 15819 DureMark/MHz*1000
+-----------------------
+Checksum        : 1111990183
+
+cycles=1298923 instret=941127

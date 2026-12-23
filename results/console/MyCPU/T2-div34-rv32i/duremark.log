@@ -1,0 +1,14 @@
+
+DureMark 1.0 Results
+=======================
+Iterations      : 20
+perf: Cycles          : 1909742
+perf: Instret         : 1909844
+perf: List Workload   : 234 permille
+perf: Matrix Workload : 628 permille
+perf: State Workload  : 136 permille
+perf: Total Score     : 10472 DureMark/MHz*1000
+-----------------------
+Checksum        : 1111990183
+
+cycles=1940413 instret=1940413

@@ -323,7 +323,8 @@ BENCH_OUT ?= $(BENCH_CSV)
 
 .PHONY: bench bench-one
 bench-one: verilator software software-qr-bitwise
-	@$(ROOT)/scripts/bench-run.sh $(OUT)/Vsim $(SW_MYCPU) $(SW_QR_BITWISE)/sw/mycpu/$(ARCH) $(TASK) $(BENCH_VARIANT) $(ARCH) \
+	@BENCH_CONSOLE=$(BENCH_DIR)/console/MyCPU/$(TASK)-$(BENCH_VARIANT)-$(ARCH) \
+	    $(ROOT)/scripts/bench-run.sh $(OUT)/Vsim $(SW_MYCPU) $(SW_QR_BITWISE)/sw/mycpu/$(ARCH) $(TASK) $(BENCH_VARIANT) $(ARCH) \
 	    $(BENCH_OUT)
 
 # With TASK_BENCH_KNOB, one model and build per configuration; a part that fails leaves

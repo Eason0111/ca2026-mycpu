@@ -1,0 +1,24 @@
+Dhrystone(1.1-mc), 500 passes
+IntGlob                    5
+BoolGlob                   1
+Char1Glob                  65
+Char2Glob                  66
+Array1Glob[8]              7
+Array2Glob[8][7]           510
+PtrGlb->Discr              0
+PtrGlb->EnumComp           2
+PtrGlb->IntComp            17
+PtrGlb->StringComp         DHRYSTONE PROGRAM, SOME STRING
+PtrGlbNext->Discr          0
+PtrGlbNext->EnumComp       1
+PtrGlbNext->IntComp        18
+PtrGlbNext->StringComp     DHRYSTONE PROGRAM, SOME STRING
+PtrComp same in both       1
+perf: cycles 346050
+perf: instret 243020
+perf: cycles/loop 692
+perf: DMIPS/MHz*1000 822
+check: PASS
+mispredict region=1 cycles=346102 instret=243042 mispredicts=10010
+cycles=388780 instret=270505
+mispredicts=12018

@@ -1,0 +1,22 @@
+perf: hpm cycles=15328491 instret=11528915 events=0,1485485,0,828574,2970970,0,0,32
+2K performance run parameters for coremark.
+CoreMark Size    : 666
+perf: Total ticks      : 15328453
+perf: Total time (secs): 15
+perf: Iterations/Sec   : 2
+Iterations       : 40
+perf: Compiler version : GCC15.2.0
+perf: Compiler flags   : -O2 (software/Makefile)
+Memory location  : STATIC
+seedcrc          : 0xe9f5
+[0]crclist       : 0xe714
+[0]crcmatrix     : 0x1fd7
+[0]crcstate      : 0x8e3a
+[0]crcfinal      : 0x65c5
+Correct operation validated. See README.md for run and reporting rules.
+perf: cycles 15328453
+perf: instret 11528899
+perf: cycles/iteration 383211
+perf: CoreMark/MHz*1000 2609
+check: PASS
+cycles=15402863 instret=11578792

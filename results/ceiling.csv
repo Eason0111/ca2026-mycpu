@@ -1,0 +1,4 @@
+variant,score,cycles,flush,ceiling
+Stall,633,449539,87018,785
+Forward,833,341539,87018,1118
+EarlyBranch,885,321538,43509,1023

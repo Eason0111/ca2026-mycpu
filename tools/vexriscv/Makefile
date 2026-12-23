@@ -11,7 +11,8 @@
 #                       -> build/bench/vexriscv-parts/<mode>[-i<w>-d<w>].csv
 #   make bench-all      every MODE -> build/bench/vexriscv.csv (I_WAIT and D_WAIT as for bench)
 #   make results        bench-all at I_WAIT=0 D_WAIT=0, then results/vexriscv/<MODE>.csv
-#                       (Dhrystone, DureMark and CoreMark; term project Section 1.4)
+#                       (Dhrystone, DureMark and CoreMark, with the mispredictions of the same
+#                       runs) and results/console/VexRiscv/<MODE>/ (term project Section 1.4)
 #   make mispredicts    the misprediction count of each mode between the markers, from the
 #                       harness (docs/vexriscv-config.md), for Dhrystone, DureMark and CoreMark
 #   make wave           the waveform of evidence.S on <MODE> and what it shows
@@ -84,7 +85,7 @@ sim: model software
 	$(call MODEL_DIR,$(MODE))/Vsim +elf=$(ELF) +i-wait=$(I_WAIT) +d-wait=$(D_WAIT) $(SIM_ARGS)
 
 bench: model software $(WRAPPER)
-	@BENCH_HPM=0 $(ROOT)/scripts/bench-run.sh $(WRAPPER) $(SW) $(SW_BITWISE)/sw/vexriscv/$(ARCH) \
+	@BENCH_HPM=0 BENCH_CONSOLE=$(BUILD)/bench/console/VexRiscv/$(MODE)$(WAITS) $(ROOT)/scripts/bench-run.sh $(WRAPPER) $(SW) $(SW_BITWISE)/sw/vexriscv/$(ARCH) \
 	    VexRiscv $(MODE)$(if $(WAITS),+i$(I_WAIT)+d$(D_WAIT)) $(ARCH) $(call BENCH_PART,$(MODE))
 
 bench-all:
@@ -98,7 +99,10 @@ RESULTS ?= $(ROOT)/results/vexriscv
 results:
 	@test -z "$(WAITS)" || { echo "results: the baseline runs at I_WAIT=0 D_WAIT=0"; exit 1; }
 	@$(MAKE) --no-print-directory bench-all
-	python3 results.py --csv $(BUILD)/bench/vexriscv.csv --out $(RESULTS)
+	python3 results.py --csv $(BUILD)/bench/vexriscv.csv --console $(BUILD)/bench/console/VexRiscv \
+	    --out $(RESULTS)
+	python3 $(ROOT)/scripts/term-results.py console --build $(BUILD) --results $(abspath $(RESULTS)/..) \
+	    --core VexRiscv --config $(MODES)
 
 # the harness's misprediction counts (sim_main.cpp): one "mispredict region=1 ..." line per run
 mispredicts: software

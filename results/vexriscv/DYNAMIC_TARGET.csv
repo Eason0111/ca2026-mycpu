@@ -1,4 +1,4 @@
-task,variant,arch,benchmark,cycles,instret,cpi,score,score_unit,run_cycles,run_instret,run_cpi,exit
-VexRiscv,DYNAMIC_TARGET,rv32im_zicsr,dhrystone,325873,243020,1.341,873,DMIPS/MHz*1000,359704,270505,1.330,0
-VexRiscv,DYNAMIC_TARGET,rv32im_zicsr,duremark,1247625,921133,1.354,16030,DureMark/MHz*1000,1273623,938439,1.357,0
-VexRiscv,DYNAMIC_TARGET,rv32im_zicsr,coremark,15541757,11528899,1.348,2573,CoreMark/MHz*1000,15604234,11575972,1.348,0
+task,variant,arch,benchmark,cycles,instret,cpi,score,score_unit,run_cycles,run_instret,run_cpi,exit,hpm_instret,mispredictions
+VexRiscv,DYNAMIC_TARGET,rv32im_zicsr,dhrystone,325873,243020,1.341,873,DMIPS/MHz*1000,359704,270505,1.330,0,243042,14786
+VexRiscv,DYNAMIC_TARGET,rv32im_zicsr,duremark,1247625,921133,1.354,16030,DureMark/MHz*1000,1273623,938439,1.357,0,921148,31910
+VexRiscv,DYNAMIC_TARGET,rv32im_zicsr,coremark,15541757,11528899,1.348,2573,CoreMark/MHz*1000,15604234,11575972,1.348,0,11528916,302819

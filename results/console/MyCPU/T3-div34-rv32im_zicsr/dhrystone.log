@@ -1,0 +1,23 @@
+perf: hpm cycles=243041 instret=243041 events=0,43509,0,0,0,0,0,0
+Dhrystone(1.1-mc), 500 passes
+IntGlob                    5
+BoolGlob                   1
+Char1Glob                  65
+Char2Glob                  66
+Array1Glob[8]              7
+Array2Glob[8][7]           510
+PtrGlb->Discr              0
+PtrGlb->EnumComp           2
+PtrGlb->IntComp            17
+PtrGlb->StringComp         DHRYSTONE PROGRAM, SOME STRING
+PtrGlbNext->Discr          0
+PtrGlbNext->EnumComp       1
+PtrGlbNext->IntComp        18
+PtrGlbNext->StringComp     DHRYSTONE PROGRAM, SOME STRING
+PtrComp same in both       1
+perf: cycles 243021
+perf: instret 243020
+perf: cycles/loop 486
+perf: DMIPS/MHz*1000 1170
+check: PASS
+cycles=276147 instret=272951

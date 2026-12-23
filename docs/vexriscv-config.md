@@ -182,7 +182,9 @@ waits in the memory stage counts once; `vexriscv.vlt` makes the two signals, and
 public. For each region from `MARK` 1 to `MARK` 2 (the region of MyCPU's hpm counters) it prints
 `mispredict region=<k> cycles=<c> instret=<i> mispredicts=<m>` on stderr (`instret` from
 `CsrPlugin_minstret`), and `mispredicts=<n>` for the whole run. `make -C tools/vexriscv mispredicts`
-prints the regions of Dhrystone, DureMark and CoreMark in each mode. MPKI is then
+prints the regions of Dhrystone, DureMark and CoreMark in each mode, and
+`make -C tools/vexriscv results` puts both counts into `results/vexriscv/<MODE>.csv`, as
+`hpm_instret` and `mispredictions`. MPKI is then
 `mispredicts x 1000 / instret` of the region, as `hpm9 x 1000 / hpm_instret` on MyCPU (Section 4.2,
 whose definition this is: a flush caused by a wrong predicted direction or target of a conditional
 branch, `jal` or `jalr`). A redirect from decode for a correct `STATIC` or `DYNAMIC` prediction is not

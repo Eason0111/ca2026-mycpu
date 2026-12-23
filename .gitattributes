@@ -17,3 +17,6 @@ expected.txt whitespace=-blank-at-eof,-trailing-space
 # the pictures are committed on purpose.
 /results/wave/*.vcd whitespace=-blank-at-eof,-trailing-space
 /results/wave/*.png binary
+
+# DureMark underlines its title with "=", which the pre-commit hook takes for a conflict marker.
+/results/console/**/duremark.log -diff

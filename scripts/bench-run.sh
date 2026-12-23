@@ -40,6 +40,10 @@
 # earlier run is never taken for this one's. Simulation is cycle-exact, so one
 # run per benchmark is enough and two runs give the same file. MAX_CYCLES
 # (default 2000000000) bounds each run.
+#
+# BENCH_CONSOLE=<directory>: also keep what each scored benchmark printed, as
+# <directory>/<benchmark>.log (its stdout, then the harness's stderr). The logs
+# are written with <out.csv>, so they are always those of its rows.
 
 set -u
 
@@ -198,6 +202,7 @@ echo "$header" > "$tmp/csv"
 scored() {
     local cycles instret score
     run "$1" "$elfdir/$1.elf" || return
+    mkdir -p "$tmp/console" && cat "$tmp/out" "$tmp/err" > "$tmp/console/$1.log"
     cycles=$(field cycles "$2") && instret=$(field instret "$3") && score=$(field "its score" "$4") || {
         fail=1
         return
@@ -223,5 +228,11 @@ mkdir -p "$(dirname "$csv")" && cp "$tmp/csv" "$csv" || {
     echo "bench-run: FAIL: cannot write $csv" >&2
     exit 1
 }
+if [ -n "${BENCH_CONSOLE:-}" ]; then
+    rm -rf "$BENCH_CONSOLE" && mkdir -p "$BENCH_CONSOLE" && cp "$tmp"/console/*.log "$BENCH_CONSOLE" || {
+        echo "bench-run: FAIL: cannot write the console logs to $BENCH_CONSOLE" >&2
+        exit 1
+    }
+fi
 column -s, -t "$csv" 2> /dev/null || cat "$csv"
 echo "bench-run: wrote $csv"
