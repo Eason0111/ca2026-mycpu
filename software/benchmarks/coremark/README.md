@@ -27,7 +27,8 @@ CoreMark's 2000.
 
 ## Timing and the validity check
 
-The port measures time with `mcycle`: one tick is one clock cycle at a nominal clock of
+The port measures time with `read_cycle()` (`runtime/include/mmio.h`): the user counter `cycle`,
+or SimCtrl's cycle count in a build without Zicsr. One tick is one clock cycle at a nominal clock of
 1 MHz, so CoreMark's `Iterations/Sec` reads as CoreMark/MHz. CoreMark rejects a run
 shorter than 10 seconds, that is, here, shorter than 10,000,000 cycles. One iteration
 retires 288,201 instructions in the `rv32im` builds (rv32emu v1.3), so 40 iterations
@@ -45,8 +46,8 @@ The lines whose values depend on the platform or the build (`Total ticks`, `Tota
 `Iterations/Sec`, `Compiler version`, `Compiler flags`) are printed after `perf: `, which
 the output checks ignore. At the end, `portable_fini` prints
 
-    perf: cycles <mcycle over the region>
-    perf: instret <minstret over the region>
+    perf: cycles <read_cycle() over the region>
+    perf: instret <read_instret() over the region>
     perf: cycles/iteration <n>
     perf: CoreMark/MHz*1000 <ITERATIONS * 10^9 / cycles>
     check: PASS

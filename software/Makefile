@@ -4,7 +4,7 @@
 #   make [all|<program>] [PLATFORM=mycpu|rv32emu|vexriscv] [ARCH=rv32i|rv32i_zicsr|...]
 #   make check-rv32emu    build for rv32emu, run every `user` program and compare
 #   make check-no-m       no M instruction in any no-M ELF; the M fixture has them
-#   make check-identical  the two platforms' ELFs differ only in the platform slot
+#   make check-identical  the platforms' ELFs differ only in the platform slot
 #   make check-qr         the QR encoder against qrencode (84 symbols)
 #   make check-duremark   the DureMark checksum against a host build
 #   make boot             the boot ROM image of the SoC (T5-05)
@@ -310,14 +310,15 @@ check-no-m:
 	scripts/check-no-m.sh $(OBJDUMP) $(BUILD)/sw $(words $(PROGRAMS)) $(NO_M_ARCHS)
 
 # VER-06: with Zicsr, everything outside the platform slot (code, data and
-# symbol addresses) is the same on both platforms.
+# symbol addresses) is the same on both platforms, and on vexriscv (below).
 IDENTICAL_ARCHS := rv32i_zicsr rv32im_zicsr
 check-identical:
 	$(call build_both,$(IDENTICAL_ARCHS))
 	scripts/check-identical.sh $(OBJCOPY) $(NM) $(BUILD)/sw $(words $(PROGRAMS)) $(IDENTICAL_ARCHS)
+	$(MAKE) check-identical-vexriscv
 
 # Term project (docs/vexriscv-config.md): the same check between the mycpu and vexriscv builds of
-# rv32im_zicsr, the build that both cores are measured with.
+# rv32im_zicsr, the build that both cores are measured with. check-identical runs it too.
 .PHONY: check-identical-vexriscv
 check-identical-vexriscv:
 	@for p in mycpu vexriscv; do $(MAKE) --no-print-directory all PLATFORM=$$p ARCH=rv32im_zicsr || exit 1; done

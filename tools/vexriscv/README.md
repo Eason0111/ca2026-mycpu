@@ -27,8 +27,9 @@ make -C tools/vexriscv wave MODE=STATIC       # build/vexriscv/wave/static.{vcd,
 
 The programs are those of `make -C software PLATFORM=vexriscv ARCH=rv32im_zicsr`: the same
 objects as the mycpu build, with `runtime/platform_vexriscv.c` in the platform slot.
-`make -C software check-identical-vexriscv` checks that the two builds differ only there, and
-`scripts/term-objdump.py` writes and compares the measured regions (`results/objdump/`).
+`make -C software check-identical` checks that the two builds differ only there
+(`check-identical-vexriscv` is that part alone), and `scripts/term-objdump.py` writes and compares
+their `.text` below the slot, the startup code included (`results/objdump/`).
 
 The rows have the columns of `scripts/bench-run.sh` without the hpm columns (`BENCH_HPM=0`):
 VexRiscv has no hpm events. `run_instret` is the count that the platform back end writes to

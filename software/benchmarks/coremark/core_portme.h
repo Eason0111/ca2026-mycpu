@@ -3,7 +3,7 @@
  * release (see README.md). Only this file and core_portme.c are MyCPU's; the
  * other sources are the release's, unchanged.
  *
- * Time is the mcycle counter: one tick is one clock cycle, at a nominal clock
+ * Time is read_cycle(): one tick is one clock cycle, at a nominal clock
  * of 1 MHz (EE_TICKS_PER_SEC). "Iterations/Sec" then reads as CoreMark/MHz,
  * and the fixed ITERATIONS is chosen so that every run is longer than CoreMark's
  * 10-second minimum on that clock, so the validity check passes on every core.

@@ -119,7 +119,7 @@ points of the platform slot.
 The programs are the same ELF files as MyCPU's (`make -C software PLATFORM=vexriscv
 ARCH=rv32im_zicsr`), built once with one GCC (`results/toolchain.txt`), with the VexRiscv platform
 back end in the platform slot of `software/runtime/link.ld`. So the measured code has the same
-bytes at the same addresses on both cores: `make -C software check-identical-vexriscv` checks the
+bytes at the same addresses on both cores: `make -C software check-identical` checks the
 images and the symbol addresses, and `scripts/term-objdump.py` writes `results/objdump/` (Section
 1.3 steps 7 to 9). It keeps every `.text` instruction below `__platform_start`, the startup code
 included, without the address column. The one thing it changes in objdump's text is the name of an
@@ -215,7 +215,7 @@ The unmodified T4 meets the first (0.885 on `EarlyBranch`) but not the second. `
 holds 55,296 bits of predictor storage, 1.69 times MyCPU's 4 KiB (32,768-bit) budget; the report
 states both. `STATIC` and `DYNAMIC` are reported only.
 
-## Measured results (2026-12-17)
+## Measured results
 
 Same ELF files (`rv32im_zicsr`, GCC 15.2.0, `-O2`), Verilator 5.054. Dhrystone in DMIPS/MHz, DureMark
 and CoreMark per MHz. `W` is the wait states added to each core's own minimum: MyCPU answers `W`
@@ -236,9 +236,11 @@ cycles after the request, VexRiscv `1 + W` cycles after the command. The `W = 0`
 | MyCPU T4 `Forward`, no predictor | 2 cycles (`W = 2`) | 0.457 | 9.06 | 1.680 |
 | MyCPU T4 `EarlyBranch`, no predictor | 2 cycles | 0.507 | 9.31 | 1.734 |
 
-The `W = 0` rows were measured after this document was committed (Section 1.1). Every row ran
-to exit 0 with the same retired-instruction counts on both cores (Dhrystone 243,020,
-DureMark 921,133, CoreMark 11,528,899 between the markers).
+The VexRiscv rows were measured after this document was committed (Section 1.1): `W = 0` on
+2026-12-21, and `W = 2` on 2026-12-23, which gave the numbers of its first run on 2026-12-17 again.
+The MyCPU rows are of 2026-12-21 (`W = 0`) and 2026-12-17, and a run of them all on 2026-12-23 gave
+the same numbers. Every row ran to exit 0 with the same retired-instruction counts on both cores
+(Dhrystone 243,020, DureMark 921,133, CoreMark 11,528,899 between the markers).
 
 What this means for the pass condition:
 
